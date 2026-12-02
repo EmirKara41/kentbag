@@ -52,14 +52,27 @@ const improvementTitle: Partial<Record<RequestStatus, string>> = {
   referred: "Öneriniz yetki alanımız dışında",
 };
 
-/** People following a request: supporters and owners of requests merged into it. */
-async function followerIds(db: Db, requestId: string) {
+type Follower = { userId: string; openId: string; reference: string; own: boolean };
+
+/**
+ * Everyone following a request, each with the request they can open in the app: its supporters open this
+ * request (a merge moves a duplicate's supporters here); owners of duplicates merged into it open their own report.
+ */
+async function followers(db: Db, requestId: string, reference: string): Promise<Follower[]> {
   const { rows } = await db.query(
-    `SELECT user_id FROM request_supporter WHERE request_id=$1
-     UNION SELECT citizen_id FROM request WHERE merged_into=$1 AND status='merged'`,
+    `SELECT s.user_id, NULL::uuid AS open_id, NULL AS reference, false AS own FROM request_supporter s WHERE s.request_id=$1
+     UNION ALL SELECT m.citizen_id, m.id, m.reference, true FROM request m WHERE m.merged_into=$1 AND m.status='merged'`,
     [requestId],
   );
-  return rows.map((r) => r.user_id as string);
+  const seen = new Set<string>();
+  const out: Follower[] = [];
+  // Own duplicates first, so someone who both reported and joined is told about their own report.
+  for (const r of [...rows].sort((a, b) => Number(b.own) - Number(a.own))) {
+    if (seen.has(r.user_id)) continue;
+    seen.add(r.user_id);
+    out.push({ userId: r.user_id, openId: r.open_id ?? requestId, reference: r.reference ?? reference, own: r.own });
+  }
+  return out;
 }
 
 async function tokensFor(db: Db, userIds: string[]) {
@@ -106,14 +119,21 @@ export function pushHook(db: Db, send: PushSend): ChangeHook {
         body: `${after.reference} · ${event.body}`,
         data: { requestId: after.id, target: "citizen" },
       });
-      // Followers learn about progress of the shared problem, not about the merge itself.
-      const followers = after.status === "merged" ? [] : (await followerIds(db, after.id)).filter((id) => id !== after.citizenId);
-      if (followers.length)
-        await deliver(followers, {
-          title: `Takip ettiğin sorun: ${title.replace(/^Talebiniz |^Öneriniz /, "").replace(/^./, (c) => c.toLocaleUpperCase("tr"))}`,
-          body: `${categories[after.category].name} · ${place(after)}`,
-          data: { requestId: after.id, target: "citizen" },
-        });
+      // Followers learn about progress of the shared problem, not about the merge itself. Each message opens the
+      // request that person can see, and never carries the reporter's address.
+      const list = after.status === "merged" ? [] : (await followers(db, after.id, after.reference)).filter((f) => f.userId !== after.citizenId);
+      const groups = new Map<string, Follower[]>();
+      for (const f of list) groups.set(`${f.openId}|${f.own}`, [...(groups.get(`${f.openId}|${f.own}`) ?? []), f]);
+      const short = title.replace(/^Talebiniz |^Öneriniz /, "").replace(/^./, (c) => c.toLocaleUpperCase("tr"));
+      for (const group of groups.values()) {
+        const { openId, reference, own } = group[0];
+        await deliver(
+          group.map((f) => f.userId),
+          own
+            ? { title, body: `${reference} · ${event.body}`, data: { requestId: openId, target: "citizen" } }
+            : { title: `Takip ettiğin sorun: ${short}`, body: `${categories[after.category].name} · ${reference}`, data: { requestId: openId, target: "citizen" } },
+        );
+      }
     }
     if (after.teamId && after.teamId !== before.teamId) {
       await deliver(await crewUserIds(db, after.teamId), {

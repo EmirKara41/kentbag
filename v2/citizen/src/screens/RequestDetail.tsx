@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { dateTime, isLive } from "@kentbag/shared";
+import { dateTime, isLive, isOpen } from "@kentbag/shared";
 import { api, type CitizenView } from "../app.ts";
 import { RouteStrip, etaLine } from "../../../shared/client/RouteStrip.tsx";
 import { onResume } from "../../../shared/client/native.ts";
@@ -82,7 +82,12 @@ export function RequestDetail({ id, onBack }: { id: string; onBack: () => void }
                 Aynı sorun için açılmış {r.mergedWith} numaralı taleple birleştirildi. Ekip ikisini tek işte çözüyor; ilerlemeyi buradan izleyebilirsin.
               </p>
             )}
-            {r.relation === "own" && r.othersAffected && !r.mergedWith && <p className="note">Bu sorundan başka vatandaşlar da etkilendiğini bildirdi.</p>}
+            {r.relation === "own" && r.othersAffected && !r.mergedWith && (
+              <p className="note">
+                Bu sorundan başka vatandaşlar da etkilendiğini bildirdi.
+                {!r.canCancel && isOpen(r.status) && " Onlar da takip ettiği için talebi iptal edemezsin; sorun düzeldiyse ekip yerinde kontrol edip kapatacak."}
+              </p>
+            )}
             {(r.teamName || r.institutionName) && (
               <p className="muted">
                 {r.institutionName}

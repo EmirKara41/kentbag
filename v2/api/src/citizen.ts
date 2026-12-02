@@ -67,10 +67,24 @@ export function citizenRoutes(ctx: Context): Router {
   /** Whether anyone besides the owner reported or follows this problem. */
   async function othersAffected(id: string) {
     const { rows } = await ctx.db.query(
-      `SELECT (SELECT count(*) FROM request_supporter WHERE request_id=$1) + (SELECT count(*) FROM request WHERE merged_into=$1) AS n`,
+      `SELECT (SELECT count(*) FROM request_supporter WHERE request_id=$1)
+            + (SELECT count(*) FROM request WHERE merged_into=$1 AND status='merged') AS n`,
       [id],
     );
     return Number(rows[0].n) > 0;
+  }
+
+  /**
+   * The request through which this citizen already follows the problem `id`, if any: `id` itself when they
+   * joined it, or their own report merged into it. (A merge moves a duplicate's supporters to the main request.)
+   */
+  const LINKED = `COALESCE(
+      (SELECT r.id WHERE EXISTS (SELECT 1 FROM request_supporter s WHERE s.request_id=r.id AND s.user_id=$2)),
+      (SELECT m.id FROM request m WHERE m.merged_into=r.id AND m.status='merged' AND m.citizen_id=$2
+       ORDER BY m.created_at LIMIT 1))`;
+  async function linkedId(id: string, userId: string): Promise<string | null> {
+    const { rows } = await ctx.db.query(`SELECT ${LINKED} AS open_id FROM request r WHERE r.id=$1`, [id, userId]);
+    return rows[0]?.open_id ?? null;
   }
 
   /**
@@ -107,18 +121,20 @@ export function citizenRoutes(ctx: Context): Router {
       }
     }
     if (!own) {
-      // A follower sees the shared problem's progress, not the reporter's words, photos or exact spot.
-      shown = { ...shown, description: "", photoIds: [], point: null };
+      // A follower sees the shared problem's progress, not the reporter's words, photos, address or exact spot.
+      shown = { ...shown, description: "", address: "", photoIds: [], point: null };
       events = events.filter((e) => e.actorRole !== "citizen");
     }
     const primaryDone = r.status === "merged" && !isOpen(shown.status);
+    // Others joined this very request: it is no longer the reporter's alone to cancel.
+    const joined = own && (await othersAffected(r.id));
     return {
       ...citizenView(shown, events, link),
       relation: own ? ("own" as const) : ("following" as const),
       mergedWith,
       othersAffected: await othersAffected(shown.mergedInto ?? r.id),
       canReopen: own && shown.kind === "issue" && (r.status === "resolved" || primaryDone),
-      canCancel: own && (isOpen(r.status) || (r.status === "merged" && !primaryDone)),
+      canCancel: own && !joined && (isOpen(r.status) || (r.status === "merged" && !primaryDone)),
       referral: r.status === "referred" ? ((await ctx.db.query("SELECT referral FROM request WHERE id=$1", [r.id])).rows[0]?.referral ?? null) : null,
     };
   }
@@ -245,9 +261,9 @@ export function citizenRoutes(ctx: Context): Router {
       const dLat = NEARBY_METERS / 111_000;
       const dLng = dLat / Math.cos((lat * Math.PI) / 180);
       const { rows } = await ctx.db.query(
-        `SELECT r.*, EXISTS (SELECT 1 FROM request_supporter s WHERE s.request_id=r.id AND s.user_id=$2) AS supporting
+        `SELECT r.*, ${LINKED} AS open_id
          FROM request r WHERE r.category=$1 AND r.citizen_id<>$2
-           AND r.status NOT IN ('resolved','cancelled','rejected','merged')
+           AND r.status NOT IN ('resolved','cancelled','rejected','merged','referred')
            AND r.lat BETWEEN $3 AND $4 AND r.lng BETWEEN $5 AND $6
          ORDER BY r.created_at DESC LIMIT 50`,
         [category, user.userId, lat - dLat, lat + dLat, lng - dLng, lng + dLng],
@@ -256,13 +272,13 @@ export function citizenRoutes(ctx: Context): Router {
       const nearby = rows
         .map((row) => {
           const r = rowToRequest(row);
-          return { r, supporting: row.supporting as boolean, distance: distanceMeters(here, r.point!) };
+          return { r, openId: (row.open_id as string | null) ?? null, distance: distanceMeters(here, r.point!) };
         })
         .filter((x) => x.distance <= NEARBY_METERS)
         .sort((a, b) => a.distance - b.distance)
         .slice(0, 5);
       res.json({
-        requests: nearby.map(({ r, supporting, distance }) => {
+        requests: nearby.map(({ r, openId, distance }) => {
           const v = citizenView({ ...r, description: "", photoIds: [] }, [], link);
           return {
             id: v.id,
@@ -276,7 +292,9 @@ export function citizenRoutes(ctx: Context): Router {
             createdAt: v.createdAt,
             // Rounded, and no address: enough to recognise the problem, not to locate a person.
             distanceMeters: Math.max(100, Math.round(distance / 100) * 100),
-            supporting,
+            // Already following it (directly or through a merged duplicate): openId is what this person can open.
+            supporting: openId !== null,
+            openId,
           };
         }),
       });
@@ -318,6 +336,9 @@ export function citizenRoutes(ctx: Context): Router {
       // Only people near the problem can join it, so request ids cannot be used to follow strangers.
       if (!r.point || distanceMeters(where, r.point) > NEARBY_METERS) throw new HttpError(404, "Yakınında böyle bir sorun bulunamadı.");
       if (r.citizenId === user.userId) throw new HttpError(409, "Bu talebi zaten sen bildirdin.");
+      // Already on this problem through a merged duplicate: open that instead of adding a second entry.
+      const linked = await linkedId(r.id, user.userId);
+      if (linked) return void res.json({ request: await view(linked, user.userId) });
       await ctx.db.query("INSERT INTO request_supporter (request_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING", [r.id, user.userId]);
       res.json({ request: await view(r.id, user.userId) });
     }),
@@ -361,6 +382,8 @@ export function citizenRoutes(ctx: Context): Router {
       const user = await ctx.access.requireUser(req);
       const r = await ownRequest(user.userId, String(req.params.id));
       const input = reasonBody.parse(req.body);
+      if (await othersAffected(r.id))
+        throw new HttpError(409, "Bu soruna başka vatandaşlar da katıldı; talebi iptal edemezsin. Sorun düzeldiyse ekip yerinde kontrol edip kapatacak.");
       await saveTransition(ctx, r.id, { type: "cancel", reason: input.reason }, { role: "citizen", userId: user.userId });
       res.json({ request: await view(r.id, user.userId) });
     }),

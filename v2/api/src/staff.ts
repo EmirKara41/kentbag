@@ -8,6 +8,7 @@ import {
   serviceArea,
   institutionIds,
   institutions,
+  isOpen,
   queueEta,
   statusLabel,
   teamById,
@@ -239,7 +240,7 @@ export function staffRoutes(ctx: Context): Router {
       }
       const { rows } = await ctx.db.query(
         `${WITH_COUNTS} WHERE r.category=$1 AND r.id<>$2 AND r.lat IS NOT NULL
-           AND r.status NOT IN ('resolved','cancelled','rejected','merged') ${scope}
+           AND r.status NOT IN ('resolved','cancelled','rejected','merged','referred') ${scope}
          ORDER BY r.created_at LIMIT 200`,
         params,
       );
@@ -264,8 +265,7 @@ export function staffRoutes(ctx: Context): Router {
       if (target.status === "merged" && target.mergedInto) target = await visible(user, target.mergedInto);
       if (target.id === r.id) throw new HttpError(409, "Talep kendisiyle birleştirilemez.");
       if (target.category !== r.category) throw new HttpError(409, "Yalnız aynı kategorideki talepler birleştirilebilir.");
-      if (["resolved", "cancelled", "rejected", "merged"].includes(target.status))
-        throw new HttpError(409, "Birleştirilecek talep açık olmalı.");
+      if (!isOpen(target.status)) throw new HttpError(409, "Birleştirilecek talep açık olmalı.");
       const after = await saveTransition(ctx, r.id, { type: "merge", into: target.id, reference: target.reference }, actor(user), {
         inside: async (q) => {
           // Anything that followed or was merged into this request now follows the target.

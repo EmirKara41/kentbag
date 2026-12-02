@@ -67,4 +67,6 @@ export type NearbyProblem = {
   createdAt: string;
   distanceMeters: number;
   supporting: boolean;
+  /** When already following: the request to open (this one, or the citizen's own report merged into it). */
+  openId: string | null;
 };

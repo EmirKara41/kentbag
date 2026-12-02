@@ -66,7 +66,7 @@ function Nearby({ point, category, onJoined }: { point: { lat: number; lng: numb
             <strong>{n.categoryName}</strong> · yaklaşık {n.distanceMeters} m · {n.statusLabel}
           </span>
           {n.supporting ? (
-            <button onClick={() => onJoined(n.id)}>Takip ediyorsun · aç</button>
+            <button onClick={() => onJoined(n.openId ?? n.id)}>Takip ediyorsun · aç</button>
           ) : (
             <button className="go" disabled={busy} onClick={() => void join(n.id)}>
               {improvement ? "Ben de destekliyorum" : "Ben de etkileniyorum"}
