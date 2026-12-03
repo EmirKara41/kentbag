@@ -135,6 +135,49 @@ test("a PNG loses its eXIf and text chunks", () => {
   assert.ok(has(clean, "IHDR") && has(clean, "IDAT") && has(clean, "IEND"));
 });
 
+test("only what is needed to draw the picture survives: unknown blocks, JFIF thumbnails and trailing data go", () => {
+  const thumbJfif = Buffer.concat([Buffer.from("JFIF\0\x01\x01\0\0\x01\0\x01\x01\x01", "latin1"), Buffer.from("THUMBGPS", "latin1")]);
+  const b = Buffer.concat([
+    Buffer.from([0xff, 0xd8]),
+    seg(0xe0, thumbJfif),
+    seg(0xe3, Buffer.from("APP3 GPSSECRET", "latin1")),
+    seg(0xef, Buffer.from("APP15 GPSSECRET", "latin1")),
+    seg(0xe2, Buffer.from("ICC_PROFILE\0\x01\x01colour", "latin1")),
+    seg(0xdb, Buffer.alloc(65, 1)),
+    seg(0xc0, sof()),
+    scan,
+    Buffer.from("trailing GPSSECRET appended after the end", "latin1"),
+  ]);
+  const clean = stripMetadata(b, "image/jpeg");
+  assert.ok(!has(clean, "GPSSECRET") && !has(clean, "THUMBGPS"));
+  assert.ok(has(clean, "ICC_PROFILE"), "colour profile is kept");
+  assert.deepEqual(clean.subarray(clean.length - 2), Buffer.from([0xff, 0xd9]), "ends at the picture's end");
+});
+
+test("a progressive JPEG keeps every scan, and blocks between scans are cleaned too", () => {
+  const scan2 = Buffer.from([0xff, 0xda, 0x00, 0x08, 1, 1, 0, 0, 0x3f, 0, 0x77, 0xff, 0xd0, 0x88]);
+  const b = Buffer.concat([
+    Buffer.from([0xff, 0xd8]),
+    seg(0xdb, Buffer.alloc(65, 1)),
+    seg(0xc2, sof()),
+    scan.subarray(0, scan.length - 2), // first scan, no end yet
+    seg(0xc4, Buffer.alloc(20, 2)),
+    seg(0xe1, exif(1)),
+    scan2,
+    Buffer.from([0xff, 0xd9]),
+  ]);
+  const clean = stripMetadata(b, "image/jpeg");
+  assert.ok(!has(clean, "GPSSECRET"));
+  assert.ok(clean.includes(scan.subarray(0, scan.length - 2)) && clean.includes(scan2), "both scans are kept unchanged");
+  assert.ok(clean.includes(seg(0xc4, Buffer.alloc(20, 2))), "the table between scans is kept");
+});
+
+test("a PNG keeps only the chunks needed to draw it", () => {
+  const b = Buffer.concat([png().subarray(0, png().length - 12), chunk("gpsL", Buffer.from("GPSSECRET", "latin1")), chunk("IEND", Buffer.alloc(0))]);
+  const clean = stripMetadata(Buffer.concat([b, Buffer.from("GPSSECRET after end", "latin1")]), "image/png");
+  assert.ok(!has(clean, "GPSSECRET"));
+});
+
 test("a broken file is refused instead of stored as it is", () => {
   assert.throws(() => stripMetadata(Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0xff, 0xff, 1, 2]), "image/jpeg"));
   assert.throws(() => stripMetadata(png().subarray(0, 30), "image/png"));
