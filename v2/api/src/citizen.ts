@@ -9,6 +9,7 @@ import { handle } from "./server.ts";
 import { HttpError } from "./errors.ts";
 import { citizenView, getEvents, getRequest, insertEvent, photoLinker, rowToRequest, saveTransition } from "./requests.ts";
 import { verifyPhotoUrl } from "./photos.ts";
+import { stripMetadata } from "./metadata.ts";
 import { distanceMeters, NEARBY_METERS } from "./nearby.ts";
 
 const point = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
@@ -154,10 +155,17 @@ export function citizenRoutes(ctx: Context): Router {
       if (!/^[\w-]{1,80}$/.test(clientId)) throw new HttpError(400, "Geçersiz fotoğraf kimliği.");
       const existing = await ctx.db.query(`SELECT id FROM photo WHERE owner_id=$1 AND client_id=$2`, [user.userId, clientId]);
       if (existing.rows[0]) return void res.json({ id: existing.rows[0].id });
-      const bytes = req.body as Buffer;
-      if (!Buffer.isBuffer(bytes) || !bytes.length) throw new HttpError(400, "Fotoğraf okunamadı.");
-      const type = await fileTypeFromBuffer(bytes);
+      const raw = req.body as Buffer;
+      if (!Buffer.isBuffer(raw) || !raw.length) throw new HttpError(400, "Fotoğraf okunamadı.");
+      const type = await fileTypeFromBuffer(raw);
       if (!type || !["image/jpeg", "image/png"].includes(type.mime)) throw new HttpError(400, "Yalnızca JPEG veya PNG fotoğraf yüklenebilir.");
+      // Hidden location (EXIF GPS) and other metadata never reach storage, staff or the vision model.
+      let bytes: Buffer;
+      try {
+        bytes = stripMetadata(raw, type.mime);
+      } catch {
+        throw new HttpError(400, "Fotoğraf okunamadı.");
+      }
       const size = imageSize(bytes);
       if (!size.width || !size.height || size.width > 8000 || size.height > 8000) throw new HttpError(400, "Fotoğraf boyutu uygun değil.");
       const id = randomUUID();
