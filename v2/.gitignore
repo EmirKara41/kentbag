@@ -10,3 +10,9 @@ android/build/
 test-results/
 .local/
 .deploy/
+
+# Firebase config and keys: kept out of the public repo
+**/google-services.json
+**/GoogleService-Info.plist
+**/firebase/
+*firebase-adminsdk*.json
