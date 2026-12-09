@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import L from "leaflet";
-import { categories, oltuCenter, type CategoryId, type RequestKind } from "@kentbag/shared";
+import { useEffect, useState } from "react";
+import { categories, dateTime, type CategoryId, type RequestKind } from "@kentbag/shared";
 import { api, type CitizenView, type NearbyProblem } from "../app.ts";
 import { createDraftStore, validateReport, type ReportDraft, type ReportStart } from "../report.ts";
 import { ContactList, type Contact } from "../../../shared/client/Referral.tsx";
+import { PickMap } from "../PickMap.tsx";
 import { capturePhoto, currentPosition, isNative, preparePhoto, type LocalPhoto } from "../../../shared/client/native.ts";
 
 const drafts = createDraftStore(localStorage);
@@ -26,6 +26,36 @@ function AreaWarning({ point, category }: { point: { lat: number; lng: number };
       <span>{area.message}</span>
       <ContactList contacts={area.contacts ?? []} />
       <small className="muted">Yine de gönderebilirsin; talebin kaydedilir ve bu numaralar talep sayfanda da durur.</small>
+    </section>
+  );
+}
+
+type Outage = { id: string; title: string; body: string; from: string; endsAt: string };
+
+/** A planned outage of this kind already announced for the spot: say so before the citizen reports it again. */
+function PlannedOutage({ point, category }: { point: { lat: number; lng: number }; category: CategoryId }) {
+  const [outages, setOutages] = useState<Outage[]>([]);
+  useEffect(() => {
+    const q = new URLSearchParams({ lat: String(point.lat), lng: String(point.lng), category });
+    api
+      .call<{ outages: Outage[] }>(`/api/outages?${q}`)
+      .then((r) => setOutages(r.outages))
+      .catch(() => setOutages([]));
+  }, [point.lat, point.lng, category]);
+  if (!outages.length) return null;
+  return (
+    <section className="panel stack outage" role="status">
+      <strong>Bu bölgede planlı bir çalışma var</strong>
+      {outages.map((o) => (
+        <div key={o.id} className="stack tight">
+          <span>
+            <b>{o.title}</b> · {o.from}
+          </span>
+          <span>{o.body}</span>
+          <span className="muted">Bitmesi beklenen: {dateTime(o.endsAt)}</span>
+        </div>
+      ))}
+      <small className="muted">Sorun bu çalışmadan kaynaklanıyorsa bildirmen gerekmez. Bitiş saatinden sonra sürerse bildir.</small>
     </section>
   );
 }
@@ -77,31 +107,6 @@ function Nearby({ point, category, onJoined }: { point: { lat: number; lng: numb
       {error && <p className="error">{error}</p>}
     </section>
   );
-}
-
-function PickMap({ point, onPick }: { point: { lat: number; lng: number } | null; onPick: (p: { lat: number; lng: number }) => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const marker = useRef<L.CircleMarker | null>(null);
-  const map = useRef<L.Map | null>(null);
-  useEffect(() => {
-    if (!ref.current) return;
-    const start = point ?? oltuCenter;
-    const m = L.map(ref.current).setView([start.lat, start.lng], point ? 17 : 14);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(m);
-    m.on("click", (e: L.LeafletMouseEvent) => onPick({ lat: e.latlng.lat, lng: e.latlng.lng }));
-    map.current = m;
-    return () => void m.remove();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useEffect(() => {
-    if (!map.current) return;
-    marker.current?.remove();
-    if (point) {
-      marker.current = L.circleMarker([point.lat, point.lng], { radius: 10, color: "#1d262b", weight: 3, fillColor: "#f2b705", fillOpacity: 1 }).addTo(map.current);
-      map.current.setView([point.lat, point.lng], Math.max(map.current.getZoom(), 16));
-    }
-  }, [point]);
-  return <div className="map" ref={ref} />;
 }
 
 export function Report({ start, onCancel, onSent }: { start?: ReportStart; onCancel: () => void; onSent: (id: string) => void }) {
@@ -204,6 +209,7 @@ export function Report({ start, onCancel, onSent }: { start?: ReportStart; onCan
             placeholder={improvement ? "Örn. Okul yolundaki sokak çok karanlık, aydınlatma konulsun." : "Örn. Sokağımızda sabahtan beri elektrik yok."}
           />
         </label>
+        <small className="muted voice-hint">Yazmak istemezsen klavyendeki mikrofon simgesine dokunup konuşarak anlatabilirsin.</small>
       </section>
       <section className="stack">
         <h2>Nerede?</h2>
@@ -218,6 +224,7 @@ export function Report({ start, onCancel, onSent }: { start?: ReportStart; onCan
         </label>
       </section>
       {draft.point && draft.category && <AreaWarning point={draft.point} category={draft.category} />}
+      {draft.point && draft.category && <PlannedOutage point={draft.point} category={draft.category} />}
       {draft.point && draft.category && (
         <Nearby
           point={draft.point}

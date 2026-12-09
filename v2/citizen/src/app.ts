@@ -45,6 +45,8 @@ export type CitizenView = {
   /** After the fix: the reporter's own rating, and whether they can still give one. */
   feedback: { rating: number; comment: string; at: string } | null;
   canRate: boolean;
+  /** Slower than it should be: one honest sentence about why. */
+  waitNote: string | null;
   referral: { district: string; province: string | null; contacts: { name: string; phone: string; why: string }[] } | null;
 };
 
@@ -54,9 +56,16 @@ export type Announcement = {
   body: string;
   from: string;
   neighborhood: string | null;
+  categoryName: string | null;
   requestReference: string | null;
   endsAt: string;
+  /** The saved place this notice applies to, if any. */
+  near: "home" | "work" | null;
+  where: "home" | "work" | "everywhere" | "elsewhere";
 };
+
+export type SavedPlace = { label: "home" | "work"; point: { lat: number; lng: number }; neighborhood: string | null };
+export const placeName = { home: "Ev", work: "İş yeri" } as const;
 
 export type NearbyProblem = {
   id: string;

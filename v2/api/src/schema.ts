@@ -161,4 +161,26 @@ ALTER TABLE request ADD COLUMN IF NOT EXISTS duplicate_hint jsonb;
 ALTER TABLE request ADD COLUMN IF NOT EXISTS duplicate_dismissed boolean NOT NULL DEFAULT false;
 `,
   },
+  {
+    name: "006_citizen_places_outages",
+    sql: `
+-- The arrival time first promised to the citizen for the current assignment, to explain a slip honestly.
+ALTER TABLE request ADD COLUMN IF NOT EXISTS eta_promised timestamptz;
+-- What an announcement is about (a category, e.g. water for a planned outage) and where it applies.
+ALTER TABLE announcement ADD COLUMN IF NOT EXISTS category text;
+ALTER TABLE announcement ADD COLUMN IF NOT EXISTS lat double precision;
+ALTER TABLE announcement ADD COLUMN IF NOT EXISTS lng double precision;
+ALTER TABLE announcement ADD COLUMN IF NOT EXISTS radius_m integer;
+-- A citizen's saved places (home, work): their neighborhood's notices come first.
+CREATE TABLE IF NOT EXISTS citizen_place (
+  user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  label text NOT NULL CHECK (label IN ('home','work')),
+  lat double precision NOT NULL,
+  lng double precision NOT NULL,
+  neighborhood text,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, label)
+);
+`,
+  },
 ];

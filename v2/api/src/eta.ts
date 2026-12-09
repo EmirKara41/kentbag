@@ -13,5 +13,11 @@ export async function recomputeTeamEta(deps: { db: Db; travel: AsyncTravel; now:
   const travel = await travelTable(points, deps.travel);
   const eta = queueEta({ now: deps.now(), teamPoint: candidate.point, teamPointAt: candidate.pointAt, jobs: candidate.jobs, travel });
   for (const e of eta)
-    await deps.db.query("UPDATE request SET eta_arrival=$2, eta_finish=$3 WHERE id=$1", [e.requestId, e.arrival, e.finish]);
+    // The first arrival time given for this assignment is kept, so a later slip can be explained to the citizen.
+    await deps.db.query(
+      `UPDATE request SET eta_arrival=$2, eta_finish=$3,
+         eta_promised = CASE WHEN status IN ('assigned','en_route') THEN COALESCE(eta_promised, $2) ELSE eta_promised END
+       WHERE id=$1`,
+      [e.requestId, e.arrival, e.finish],
+    );
 }

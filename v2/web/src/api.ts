@@ -111,6 +111,9 @@ export type Announcement = {
   endsAt: string;
   active: boolean;
   canEnd?: boolean;
+  category: string | null;
+  categoryName: string | null;
+  area: { point: { lat: number; lng: number }; radiusMeters: number } | null;
 };
 
 export type Account = {

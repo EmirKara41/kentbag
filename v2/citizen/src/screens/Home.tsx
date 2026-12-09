@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { categories, isLive, isOpen, type CategoryId } from "@kentbag/shared";
-import { api, type Announcement, type CitizenView, type NearbyProblem } from "../app.ts";
+import { categories, dateTime, isLive, isOpen, type CategoryId } from "@kentbag/shared";
+import { api, placeName, type Announcement, type CitizenView, type NearbyProblem, type SavedPlace } from "../app.ts";
 import { etaLine } from "../../../shared/client/RouteStrip.tsx";
 import { currentPosition, onResume } from "../../../shared/client/native.ts";
 import type { ReportStart } from "../report.ts";
-
-
 
 const quick = (Object.keys(categories) as CategoryId[]).filter((id) => categories[id].kind === "issue");
 const AROUND_KEY = "kb.around";
@@ -30,6 +28,7 @@ function Card({ r, onOpen }: { r: CitizenView; onOpen: (id: string) => void }) {
         <span className="muted num">{r.reference}</span>
       </span>
       {open && <span className="eta">{etaLine(r.status, r.etaArrival, r.etaFinish, r.queuePosition, r.kind)}</span>}
+      {open && r.waitNote && <span className="wait-note">{r.waitNote}</span>}
       <span className="muted">
         {r.statusLabel}
         {r.mergedWith ? ` · ${r.mergedWith} ile birlikte` : ""}
@@ -38,24 +37,76 @@ function Card({ r, onOpen }: { r: CitizenView; onOpen: (id: string) => void }) {
   );
 }
 
+function Notice({ n }: { n: Announcement }) {
+  return (
+    <article className={`notice ${n.near ? "mine" : ""}`}>
+      {n.near && <span className="notice-where">{n.near === "home" ? "Evinin bölgesinde" : "İş yerinin bölgesinde"}</span>}
+      <span className="muted">
+        {n.from}
+        {n.categoryName ? ` · ${n.categoryName}` : ""} · {n.neighborhood ? `${n.neighborhood} Mah.` : n.where === "everywhere" ? "Tüm ilçe" : "Belirli bir bölge"}
+      </span>
+      <strong>{n.title}</strong>
+      <span>{n.body}</span>
+      <small className="muted">Bitiş: {dateTime(n.endsAt)}</small>
+    </article>
+  );
+}
+
+/** Notices for the citizen's own places first; the rest tucked away. Without saved places, an invitation. */
+function Notices({ notices, places, onPlaces }: { notices: Announcement[]; places: SavedPlace[] | null; onPlaces: () => void }) {
+  const mine = notices.filter((n) => n.near || n.where === "everywhere");
+  const others = notices.filter((n) => !n.near && n.where !== "everywhere");
+  const hasPlaces = (places?.length ?? 0) > 0;
+  return (
+    <>
+      {places !== null && !hasPlaces && (
+        <button className="places-invite" onClick={onPlaces}>
+          <strong>Evini ekle</strong>
+          <span>Mahallendeki su ve elektrik kesintilerini ilk sen gör.</span>
+        </button>
+      )}
+      {(hasPlaces ? mine : notices).length > 0 && (
+        <section className="stack" aria-label="Duyurular">
+          {(hasPlaces ? mine : notices).map((n) => (
+            <Notice key={n.id} n={n} />
+          ))}
+        </section>
+      )}
+      {hasPlaces && others.length > 0 && (
+        <details className="other-notices">
+          <summary>Diğer bölgelerdeki duyurular ({others.length})</summary>
+          <div className="stack">
+            {others.map((n) => (
+              <Notice key={n.id} n={n} />
+            ))}
+          </div>
+        </details>
+      )}
+    </>
+  );
+}
+
 /** Open problems other people reported around the citizen; joining one is one tap. */
-function AroundMe({ onOpen, onJoined }: { onOpen: (id: string) => void; onJoined: () => void }) {
+function AroundMe({ places, onOpen, onJoined }: { places: SavedPlace[]; onOpen: (id: string) => void; onJoined: () => void }) {
   const [state, setState] = useState<"idle" | "locating" | "ready">("idle");
   const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null);
+  const [from, setFrom] = useState<"here" | "home" | "work">("here");
   const [items, setItems] = useState<NearbyProblem[]>([]);
   const [joining, setJoining] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  const look = useCallback(async () => {
+  const look = useCallback(async (place?: SavedPlace) => {
     setState("locating");
     setError("");
     try {
-      const here = await currentPosition();
+      // Around the phone, or around a saved place (useful when not at home, or without GPS).
+      const here = place ? place.point : await currentPosition();
+      setFrom(place ? place.label : "here");
       setPoint(here);
       const q = new URLSearchParams({ lat: String(here.lat), lng: String(here.lng) });
       setItems((await api.call<{ requests: NearbyProblem[] }>(`/api/requests/nearby?${q}`)).requests);
       try {
-        localStorage.setItem(AROUND_KEY, "on");
+        if (!place) localStorage.setItem(AROUND_KEY, "on");
       } catch {
         /* remembering is a convenience */
       }
@@ -90,12 +141,24 @@ function AroundMe({ onOpen, onJoined }: { onOpen: (id: string) => void; onJoined
       <div className="spread">
         <h2 id="around-title">Çevrende bildirilen sorunlar</h2>
         {state === "ready" && (
-          <button className="link" onClick={() => void look()}>
+          <button className="link" onClick={() => void look(places.find((p) => p.label === from))}>
             Yenile
           </button>
         )}
       </div>
-      {state !== "ready" && (
+      {places.length > 0 && (
+        <div className="around-from" role="group" aria-label="Nerenin çevresi">
+          <button aria-pressed={state === "ready" && from === "here"} onClick={() => void look()}>
+            Bulunduğum yer
+          </button>
+          {places.map((p) => (
+            <button key={p.label} aria-pressed={state === "ready" && from === p.label} onClick={() => void look(p)}>
+              {placeName[p.label]}
+            </button>
+          ))}
+        </div>
+      )}
+      {state !== "ready" && !places.length && (
         <div className="around-start">
           <p>Komşunun bildirdiği bir sorundan sen de etkileniyorsan yeniden bildirmen gerekmez: katıl, ilerlemeyi birlikte izleyin.</p>
           <button className="primary" disabled={state === "locating"} onClick={() => void look()}>
@@ -103,6 +166,7 @@ function AroundMe({ onOpen, onJoined }: { onOpen: (id: string) => void; onJoined
           </button>
         </div>
       )}
+      {state === "locating" && places.length > 0 && <p className="muted">Yükleniyor…</p>}
       {state === "ready" && !items.length && <p className="muted">1,5 km içinde açık bir sorun yok.</p>}
       {state === "ready" && items.length > 0 && (
         <ol className="around-list">
@@ -132,9 +196,20 @@ function AroundMe({ onOpen, onJoined }: { onOpen: (id: string) => void; onJoined
   );
 }
 
-export function Home({ onReport, onOpen, onSettings }: { onReport: (start?: ReportStart) => void; onOpen: (id: string) => void; onSettings: () => void }) {
+export function Home({
+  onReport,
+  onOpen,
+  onSettings,
+  onPlaces,
+}: {
+  onReport: (start?: ReportStart) => void;
+  onOpen: (id: string) => void;
+  onSettings: () => void;
+  onPlaces: () => void;
+}) {
   const [requests, setRequests] = useState<CitizenView[] | null>(null);
   const [notices, setNotices] = useState<Announcement[]>([]);
+  const [places, setPlaces] = useState<SavedPlace[] | null>(null);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -147,6 +222,10 @@ export function Home({ onReport, onOpen, onSettings }: { onReport: (start?: Repo
     api
       .call<{ announcements: Announcement[] }>("/api/announcements")
       .then((r) => setNotices(r.announcements))
+      .catch(() => {});
+    api
+      .call<{ places: SavedPlace[] }>("/api/places")
+      .then((r) => setPlaces(r.places))
       .catch(() => {});
   }, []);
 
@@ -190,19 +269,7 @@ export function Home({ onReport, onOpen, onSettings }: { onReport: (start?: Repo
         </button>
       </section>
 
-      {notices.length > 0 && (
-        <section className="stack" aria-label="Duyurular">
-          {notices.map((n) => (
-            <article key={n.id} className="notice">
-              <span className="muted">
-                {n.from} · {n.neighborhood ? `${n.neighborhood} Mah.` : "Tüm ilçe"}
-              </span>
-              <strong>{n.title}</strong>
-              <span>{n.body}</span>
-            </article>
-          ))}
-        </section>
-      )}
+      <Notices notices={notices} places={places} onPlaces={onPlaces} />
 
       {error && <p className="error">{error}</p>}
       {requests === null && <p className="muted">Taleplerin yükleniyor…</p>}
@@ -215,7 +282,7 @@ export function Home({ onReport, onOpen, onSettings }: { onReport: (start?: Repo
         </section>
       )}
 
-      <AroundMe onOpen={onOpen} onJoined={() => void load()} />
+      {places !== null && <AroundMe places={places} onOpen={onOpen} onJoined={() => void load()} />}
 
       {past.length > 0 && (
         <section className="stack">

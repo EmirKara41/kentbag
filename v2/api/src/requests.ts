@@ -149,6 +149,8 @@ export async function saveTransition(
       throw new TransitionError("invalid_state", "Talep bu arada değişti. Liste yenilendi.");
     const { request: after, event } = applyTransition(before, action, actor, ctx.now());
     await writeRequest(q, after);
+    // A new team means a new promise; the old arrival time no longer applies.
+    if (before.teamId !== after.teamId) await q.query("UPDATE request SET eta_promised=NULL WHERE id=$1", [id]);
     const stored = await insertEvent(q, event);
     if (mutation.inside) await mutation.inside(q, after);
     for (const teamId of new Set([before.teamId, after.teamId]))

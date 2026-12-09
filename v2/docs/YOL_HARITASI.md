@@ -1,0 +1,63 @@
+# KentBağ yol haritası: belediyeye ürün olarak sunulana kadar
+
+Sıra: önce taraf taraf eksikler (vatandaş → saha ekibi → kurum → belediye merkezi), sonra güvenlik
+güçlendirmesi, sonra ürünleştirme. Her adımdan sonra kısa bir değerlendirme yapılır.
+
+## 1. Vatandaş (şimdi)
+
+- [ ] **Telefon bildirimleri:** "Ekip yola çıktı" ve "Çözüldü" bildirimleri telefona düşsün. Kod hazır; Firebase projesi gerekiyor (kullanıcının Google hesabıyla açılacak).
+- [x] **Dürüst bekleme bilgisi:** Gecikme vatandaşa da yumuşak bir dille görünsün; tahmini varış kaydıysa "14:30'dan 15:10'a kaydı" yazsın; gecikmenin belediyeye bildirildiği söylensin.
+- [x] **Kayıtlı yerlerim:** Ev ve iş yeri bir kez seçilsin; o mahallelerin duyuruları ve yakındaki sorunlar ana ekranın başında çıksın.
+- [x] **Mahalleye göre duyuru:** Planlı kesinti duyuruları "senin mahallende" diye öne çıksın.
+- [x] **Bildirmeden önce kesinti kontrolü:** Seçilen yerde aynı türde planlı kesinti varsa önce o gösterilsin ("14:00'te biter").
+- [x] **Erişilebilirlik:** Yazı boyutu ayarı; açıklama alanında klavye mikrofonuyla konuşarak yazma ipucu.
+
+## 2. Saha ekibi
+
+- [ ] Çevrimdışı kuyruk: "Vardım", "Bitti" ve fotoğraflar sinyal gelince kendiliğinden gönderilsin.
+- [ ] "Malzeme bekliyor / ertelendi" durumu: neden ve yeni tarih; vatandaş da görsün.
+- [ ] Eldivenle basılabilen büyük düğmeler, hazır kapanış notları, sesli not.
+- [ ] Günün rotası: işler haritada sıralı, tek dokunuşla navigasyona.
+- [ ] Ekibe teşekkür: vatandaş puanları ve notları ekibe de görünsün.
+
+## 3. Aracı kurum
+
+- [ ] Büyük arıza modu: kurum bir olay açar ("trafo arızası, tahmini 16:00"); bölgeden gelen talepler otomatik bağlanır, vatandaşa hemen bilgi gider.
+- [ ] Toplu işlem: birkaç talebi tek seferde birleştir, ata, kapat.
+- [ ] Vardiya ve ekip planı: haftalık mesai, otomatik atama bunu kullansın.
+- [ ] Kurumun kendi sistemine düzenli veri aktarımı.
+
+## 4. Belediye merkezi
+
+- [ ] Telefondan (153) gelen talebi panelden vatandaş adına açma.
+- [ ] Günlük özet: dünün sayıları, gecikenler, en yavaş kurum, en düşük puanlı işler.
+- [ ] Kurum karnesi: varış, çözüm, memnuniyet ve yeniden açılma tek puanda; aylık kıyas.
+- [ ] Yatırım için yoğunluk raporu: "Son 90 günde aynı sokakta 9 yol hasarı".
+- [ ] Kim ne yaptı izinin aranabilir olması.
+
+## 5. Arayüz ilkeleri (her adımda)
+
+- Vatandaş: tek ana eylem; her ekranda "şimdi ne oluyor, sırada ne var".
+- Panel: önce sorunlu işler; klavye kısayolları ve toplu seçim.
+- Saha: büyük dokunma alanları, güneşte okunur kontrast, en fazla iki dokunuş.
+
+## 6. Güvenlik güçlendirmesi
+
+- [ ] Canlıda demo girişini kapatmak; Gemini anahtarını yenilemek.
+- [ ] Personel hesaplarına güçlü şifre ve iki adımlı doğrulama.
+- [ ] Hız sınırları ve kötüye kullanım denetimi, denetim kaydı.
+- [ ] Bağımsız güvenlik incelemesi.
+
+## 7. Ürünleştirme
+
+- [ ] KVKK: aydınlatma metni, açık rıza, hesap silme, saklama süreleri.
+- [ ] Hata takibi, izleme, düzenli veritabanı yedeği.
+- [ ] Google Play yayını; iPhone için sürüm.
+- [ ] Birden fazla belediyeyi aynı sistemde çalıştırma.
+- [ ] Belediye için kurulum ve eğitim dokümanı.
+
+## Yapılanlar
+
+- [x] Çözüm teyidi ve memnuniyet puanı, gecikme uyarıları (personel), otomatik birleştirme önerisi, panel haritası
+- [x] Ana ekranda "Çevrende bildirilen sorunlar" ve tek dokunuşla katılma
+- [x] Katılma ve takip hataları, fotoğraflardaki konum bilgisinin silinmesi

@@ -112,3 +112,6 @@ table.data td.num, table.data th.num { text-align: right; }
 @media (max-width: 900px) { .map-layout { grid-template-columns: 1fr; } .big-map { height: 60vh; } }
 .layers label { display: flex; align-items: center; gap: 8px; font-weight: 400; }
 .layers input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; flex: none; accent-color: var(--civic); }
+.area-map { height: 260px; }
+label.check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+label.check input { width: 18px; height: 18px; min-height: 0; margin: 0; flex: none; accent-color: var(--civic); }

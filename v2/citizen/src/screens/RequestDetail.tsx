@@ -143,6 +143,11 @@ export function RequestDetail({ id, onBack }: { id: string; onBack: () => void }
               {r.kind === "improvement" && <span className="tag">Öneri</span>}
             </h1>
             <p className={`eta big-eta ${isLive(r.status) ? "live" : ""}`}>{etaLine(r.status, r.etaArrival, r.etaFinish, r.queuePosition, r.kind)}</p>
+            {r.waitNote && (
+              <p className="wait-note" role="status">
+                {r.waitNote}
+              </p>
+            )}
             <RouteStrip status={r.status} kind={r.kind} etaArrival={r.etaArrival} etaFinish={r.etaFinish} />
             {r.relation === "following" && <p className="note">Bu sorunu başka bir vatandaş bildirdi; sen de etkilendiğin için takip ediyorsun.</p>}
             {r.mergedWith && (

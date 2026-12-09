@@ -1,6 +1,7 @@
 import { useCallback, useState, type FormEvent } from "react";
-import { dateTime, oltuNeighborhoods } from "@kentbag/shared";
+import { categories, dateTime, oltuNeighborhoods, type CategoryId } from "@kentbag/shared";
 import { api, type Announcement } from "../api.ts";
+import { AreaPicker, radii, type Area } from "../components/AreaPicker.tsx";
 import { usePolling } from "../components/hooks.ts";
 
 const durations = [
@@ -19,6 +20,11 @@ export function AnnouncementsPage({ author }: { author: string }) {
   const [neighborhood, setNeighborhood] = useState("");
   const [hours, setHours] = useState(24);
   const [reference, setReference] = useState("");
+  const [category, setCategory] = useState<CategoryId | "">("");
+  const [drawArea, setDrawArea] = useState(false);
+  const [center, setCenter] = useState<Area["point"] | null>(null);
+  const [radius, setRadius] = useState<Area["radiusMeters"]>(500);
+  const area: Area | null = drawArea && center ? { point: center, radiusMeters: radius } : null;
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
   const [done, setDone] = useState("");
@@ -30,11 +36,12 @@ export function AnnouncementsPage({ author }: { author: string }) {
     setDone("");
     try {
       await api("/api/staff/announcements", {
-        body: { title, body, neighborhood: neighborhood || null, hours, requestReference: reference.trim() || undefined },
+        body: { title, body, neighborhood: neighborhood || null, hours, requestReference: reference.trim() || undefined, category: category || null, area },
       });
       setTitle("");
       setBody("");
       setReference("");
+      setCenter(null);
       setDone("Duyuru yayınlandı. Vatandaşlar uygulamanın ana ekranında görüyor.");
       await refresh();
     } catch (err) {
@@ -64,9 +71,23 @@ export function AnnouncementsPage({ author }: { author: string }) {
             Açıklama
             <textarea required minLength={10} maxLength={1000} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Ne olacak, ne zaman, ne kadar sürecek?" />
           </label>
+          <label>
+            Konu
+            <select value={category} onChange={(e) => setCategory(e.target.value as CategoryId | "")}>
+              <option value="">Genel duyuru</option>
+              {(Object.keys(categories) as CategoryId[])
+                .filter((id) => categories[id].kind === "issue")
+                .map((id) => (
+                  <option key={id} value={id}>
+                    {categories[id].name}
+                  </option>
+                ))}
+            </select>
+            <small className="muted">Konu seçilirse, o bölgede aynı türde sorun bildirmek isteyen vatandaşa önce bu duyuru gösterilir.</small>
+          </label>
           <div className="row">
             <label>
-              Bölge
+              Mahalle
               <select value={neighborhood} onChange={(e) => setNeighborhood(e.target.value)}>
                 <option value="">Tüm Oltu</option>
                 {oltuNeighborhoods.map((n) => (
@@ -87,6 +108,25 @@ export function AnnouncementsPage({ author }: { author: string }) {
               </select>
             </label>
           </div>
+          <label className="check">
+            <input type="checkbox" checked={drawArea} onChange={(e) => setDrawArea(e.target.checked)} /> Etkilenen bölgeyi haritada işaretle
+          </label>
+          {drawArea && (
+            <div className="stack tight">
+              <AreaPicker area={area} radius={radius} onPick={setCenter} />
+              <label>
+                Yarıçap
+                <select value={radius} onChange={(e) => setRadius(Number(e.target.value) as Area["radiusMeters"])}>
+                  {radii.map((r) => (
+                    <option key={r} value={r}>
+                      {r < 1000 ? `${r} m` : `${r / 1000} km`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <small className="muted">{center ? "Evi ya da iş yeri bu dairede olan vatandaşlar duyuruyu en üstte görür." : "Haritada bölgenin ortasına tıklayın."}</small>
+            </div>
+          )}
           <label>
             İlgili talep (isteğe bağlı)
             <input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Örn. KB-1A2B3C" />
@@ -109,7 +149,9 @@ export function AnnouncementsPage({ author }: { author: string }) {
               </div>
               <p>{a.body}</p>
               <span className="muted">
-                {a.from} · {a.neighborhood ? `${a.neighborhood} Mah.` : "Tüm Oltu"} · {a.active ? `${dateTime(a.endsAt)} tarihine kadar` : `${dateTime(a.endsAt)} bitti`}
+                {a.from}
+                {a.categoryName ? ` · ${a.categoryName}` : ""} · {a.neighborhood ? `${a.neighborhood} Mah.` : a.area ? "Haritada işaretli bölge" : "Tüm Oltu"}
+                {a.area ? ` (${a.area.radiusMeters < 1000 ? `${a.area.radiusMeters} m` : `${a.area.radiusMeters / 1000} km`})` : ""} · {a.active ? `${dateTime(a.endsAt)} tarihine kadar` : `${dateTime(a.endsAt)} bitti`}
                 {a.requestReference ? ` · ${a.requestReference}` : ""}
               </span>
               {a.active && a.canEnd && (

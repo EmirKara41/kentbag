@@ -3,7 +3,7 @@ import express, { type Router } from "express";
 import { z } from "zod";
 import { fileTypeFromBuffer } from "file-type";
 import { imageSize } from "image-size";
-import { categories, isOpen, outsideServiceArea, referralContacts, referralMessage, type CategoryId, type CitizenRequest, type RequestEvent } from "@kentbag/shared";
+import { categories, isOpen, waitNote, outsideServiceArea, referralContacts, referralMessage, type CategoryId, type CitizenRequest, type RequestEvent } from "@kentbag/shared";
 import type { Context } from "./server.ts";
 import { handle } from "./server.ts";
 import { HttpError } from "./errors.ts";
@@ -134,6 +134,8 @@ export function citizenRoutes(ctx: Context): Router {
     // Others joined this very request: it is no longer the reporter's alone to cancel.
     const joined = own && (await othersAffected(r.id));
     const extra = (await ctx.db.query("SELECT referral, feedback FROM request WHERE id=$1", [r.id])).rows[0] ?? {};
+    // For a merged request, the promise of the request it follows.
+    const promised = (await ctx.db.query("SELECT eta_promised FROM request WHERE id=$1", [shown.mergedInto ?? r.id])).rows[0]?.eta_promised;
     const feedback = own ? ((extra.feedback ?? null) as Feedback | null) : null;
     return {
       ...citizenView(shown, events, link),
@@ -146,6 +148,8 @@ export function citizenRoutes(ctx: Context): Router {
       // After the work is done, the reporter confirms it and rates it once.
       feedback,
       canRate: own && !feedback && shown.status === "resolved",
+      // Slower than it should be: one honest sentence about why.
+      waitNote: waitNote(shown, promised ? new Date(promised) : null, ctx.now()),
     };
   }
 

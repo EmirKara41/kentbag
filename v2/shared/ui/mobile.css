@@ -1,5 +1,7 @@
 /* Phone layout shared by the citizen and crew apps. */
 body { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+/* Follows the text size chosen in Settings (set on <html>). */
+body { font-size: 1rem; }
 .splash { min-height: 100dvh; display: grid; place-items: center; }
 .app { max-width: 560px; margin: 0 auto; }
 .screen { padding: 16px; display: grid; gap: 20px; align-content: start; min-height: 100dvh; }
@@ -90,3 +92,18 @@ button.sticky { position: sticky; bottom: 12px; box-shadow: 0 6px 20px rgba(29, 
 .stars { color: var(--signal); letter-spacing: 1px; white-space: nowrap; }
 .stars .off { color: var(--line); }
 .rated { margin: 0; }
+
+/* Citizen needs: honest waiting, own-area notices, places, outages, text size */
+.wait-note { display: block; margin: 0; padding: 10px 12px; border-radius: var(--radius-s); background: #fff4e5; border-left: 4px solid #e08a00; color: var(--ink); font-weight: 400; }
+.request-card .wait-note { padding: 6px 10px; font-size: 0.92rem; }
+.notice.mine { border-left-color: var(--civic); background: #eef4fb; }
+.notice-where { font-weight: 700; color: var(--civic); }
+.places-invite { display: grid; gap: 2px; text-align: left; font-weight: 400; padding: 14px 16px; border-radius: var(--radius-m); border: 2px dashed var(--civic); background: var(--surface); }
+.places-invite strong { color: var(--civic); }
+.other-notices summary { cursor: pointer; padding: 8px 0; font-weight: 700; color: var(--ink-soft); }
+.around-from { display: flex; flex-wrap: wrap; gap: 8px; }
+.around-from button { min-height: 40px; padding: 6px 14px; border-radius: 999px; }
+.around-from button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.outage { border-color: #c6dcf3; background: #eef4fb; }
+.kind-switch.three { grid-template-columns: repeat(3, 1fr); }
+.settings-link { display: grid; gap: 2px; text-align: left; font-weight: 400; padding: 14px 16px; border-radius: var(--radius-m); }
