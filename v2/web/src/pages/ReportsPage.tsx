@@ -12,6 +12,18 @@ const duration = (m: number | null) => (m == null ? "–" : m < 60 ? `${m} dk` :
 const percent = (p: number | null) => (p == null ? "–" : `%${p}`);
 const rating = (s: Summary) => (s.avgRating == null ? "–" : `${s.avgRating.toLocaleString("tr-TR")} / 5`);
 
+/** ▲ or ▼ against the previous period; green when it got better. */
+function Change({ now, before, higherIsBetter = false }: { now: number | null; before: number | null; higherIsBetter?: boolean }) {
+  if (now == null || before == null || now === before) return null;
+  const up = now > before;
+  const better = up === higherIsBetter;
+  return (
+    <span className={`change ${better ? "better" : "worse"}`} title={`Önceki dönem: ${before}`}>
+      {up ? "▲" : "▼"}
+    </span>
+  );
+}
+
 function Tile({ label, value, note }: { label: string; value: string | number; note: string }) {
   return (
     <div className="tile">
@@ -108,6 +120,59 @@ export function ReportsPage({ role }: { role: "center" | "institution" }) {
             <Tile label="Yeniden açılma" value={percent(s.reopenRate)} note="kapanıp vatandaşın yeniden açtığı" />
             <Tile label="Vatandaş memnuniyeti" value={rating(s)} note={s.ratingCount ? `${s.ratingCount} değerlendirme` : "henüz değerlendirme yok"} />
           </div>
+          <section className="stack">
+            <h2>Kurum karnesi</h2>
+            <div className="table-wrap">
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th>Kurum</th>
+                    <th className="num">Puan</th>
+                    <th className="num">Memnuniyet</th>
+                    <th className="num">2 saatte varış</th>
+                    <th className="num">Yeniden açılma</th>
+                    <th className="num">Ort. çözüm</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.scorecard.map((k) => (
+                    <tr key={k.institution}>
+                      <td>{k.name}</td>
+                      <td className="num">
+                        <b>{k.score ?? "–"}</b> <Change now={k.score} before={k.previous.score} higherIsBetter />
+                      </td>
+                      <td className="num">
+                        {rating(k)} <Change now={k.avgRating} before={k.previous.avgRating} higherIsBetter />
+                      </td>
+                      <td className="num">{percent(k.fastArrivalRate)}</td>
+                      <td className="num">{percent(k.reopenRate)}</td>
+                      <td className="num">
+                        {duration(k.avgResolutionMinutes)} <Change now={k.avgResolutionMinutes} before={k.previous.avgResolutionMinutes} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <small className="muted">
+              Puan 100 üzerinden: %40 vatandaş memnuniyeti, %30 yeniden açılmayan işler, %30 iki saat içinde varış. Verisi olmayan kısım hesaba katılmaz. Oklar bir önceki
+              aynı uzunluktaki dönemle kıyaslar.
+            </small>
+          </section>
+          <section className="stack">
+            <h2>Tekrar eden sorunlar</h2>
+            {!report.hotspots.length && <p className="muted">Bu aralıkta aynı bölgede üç ya da daha fazla bildirim yok.</p>}
+            <ul className="hotspot-list">
+              {report.hotspots.map((h, i) => (
+                <li key={i}>
+                  {h.sampleAddress ? <b>{h.sampleAddress}</b> : <b>Aynı bölge</b>} çevresinde son {report.days} günde {h.categoryCount}{" "}
+                  {h.categoryName.toLocaleLowerCase("tr")} bildirimi
+                  {h.count > h.categoryCount ? ` (toplam ${h.count})` : ""}. <a href="#harita">Haritada gör</a>
+                </li>
+              ))}
+            </ul>
+            <small className="muted">Yaklaşık 250 m'lik bölgeler; katılan vatandaşlar da sayılır. Onarım ve yatırım planı için girdi olarak kullanılabilir.</small>
+          </section>
           {role === "center" && (
             <section className="stack">
               <h2>Kurumlara göre</h2>

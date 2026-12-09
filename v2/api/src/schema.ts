@@ -231,4 +231,11 @@ CREATE TABLE IF NOT EXISTS team_shift (
 );
 `,
   },
+  {
+    name: "010_phone_intake",
+    sql: `
+-- How a request came in when not from the app (a call to the center): caller's name and phone, staff only.
+ALTER TABLE request ADD COLUMN IF NOT EXISTS intake jsonb;
+`,
+  },
 ];

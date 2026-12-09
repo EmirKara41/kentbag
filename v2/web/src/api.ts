@@ -70,6 +70,8 @@ export type StaffRequest = {
   delay: { minutes: number; reason: string } | null;
   /** Paused by the crew: reason and the date they will continue. */
   hold?: { reason: "material" | "weather" | "access" | "other"; note: string; until: string; at: string } | null;
+  /** Came by phone to the center: who called and how to reach them. */
+  intake?: { channel: "phone"; callerName: string; callerPhone: string } | null;
   /** The citizen's rating after the fix. */
   feedback: { rating: number; comment: string; at: string } | null;
   /** A likely earlier report of the same problem, suggested for merging. */
@@ -156,6 +158,7 @@ export type Summary = {
   reopenRate: number | null;
   ratingCount: number;
   avgRating: number | null;
+  fastArrivalRate: number | null;
 };
 
 export type Report = {
@@ -163,6 +166,13 @@ export type Report = {
   summary: Summary;
   byInstitution: (Summary & { institution: string; name: string })[];
   byCategory: (Summary & { category: string; name: string; kind: string })[];
+  scorecard: (Summary & {
+    institution: string;
+    name: string;
+    score: number | null;
+    previous: { score: number | null; avgResolutionMinutes: number | null; avgRating: number | null };
+  })[];
+  hotspots: { lat: number; lng: number; count: number; categoryName: string; categoryCount: number; sampleAddress: string | null }[];
   unrouted: number;
 };
 

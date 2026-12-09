@@ -3,6 +3,10 @@ import { z } from "zod";
 import { categories, institutionIds, institutions, isOpen, statusLabel, teamById, type InstitutionId } from "@kentbag/shared";
 import { handle, type Context } from "./server.ts";
 import { rowToRequest } from "./requests.ts";
+import { hotspotsOf } from "./hotspots.ts";
+
+/** "Fast" arrival for the scorecard: a crew on site within two hours of the report. */
+const FAST_ARRIVAL_MINUTES = 120;
 
 const DAY = 86_400_000;
 const query = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) });
@@ -35,7 +39,23 @@ function summarize(lines: Line[]) {
     // Citizens' 1-5 rating after a confirmed fix.
     ratingCount: ratings.length,
     avgRating: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null,
+    fastArrivalRate: arrival.length ? Math.round((arrival.filter((m) => m <= FAST_ARRIVAL_MINUTES).length / arrival.length) * 100) : null,
   };
+}
+
+/**
+ * One number per institution, 0-100, from what citizens feel: 40% satisfaction (rating out of 5), 30% fixes
+ * that held (not reopened), 30% fast arrivals (within two hours). Missing parts are left out and the rest reweighted.
+ */
+export function scoreOf(s: { avgRating: number | null; reopenRate: number | null; fastArrivalRate: number | null }) {
+  const parts = [
+    { w: 0.4, v: s.avgRating == null ? null : (s.avgRating / 5) * 100 },
+    { w: 0.3, v: s.reopenRate == null ? null : 100 - s.reopenRate },
+    { w: 0.3, v: s.fastArrivalRate },
+  ].filter((p) => p.v != null) as { w: number; v: number }[];
+  if (!parts.length) return null;
+  const weight = parts.reduce((a, p) => a + p.w, 0);
+  return Math.round(parts.reduce((a, p) => a + p.w * p.v, 0) / weight);
 }
 
 /** Numbers for the center and institutions; institutions see only their own requests. */
@@ -43,22 +63,25 @@ export function reportRoutes(ctx: Context): Router {
   const router = express.Router();
   const staff = (req: express.Request) => ctx.access.requireRole(req, "center", "institution");
 
-  async function load(req: express.Request) {
+  async function load(req: express.Request, previous = false) {
     const user = await staff(req);
     const { days } = query.parse(req.query);
-    const since = new Date(ctx.now().getTime() - days * DAY);
-    const params: unknown[] = [since];
+    // The period itself, or the same length just before it (for the scorecard's comparison).
+    // Up to and including this moment for the period; the previous one ends where this one starts.
+    const until = new Date(ctx.now().getTime() + (previous ? -days * DAY : 1));
+    const since = new Date(until.getTime() - days * DAY);
+    const params: unknown[] = [since, until];
     let scope = "";
     if (user.role === "institution") {
       params.push(user.institution);
-      scope = "AND r.institution_id=$2";
+      scope = "AND r.institution_id=$3";
     }
     const { rows } = await ctx.db.query(
       `SELECT r.*,
          (SELECT min(e.created_at) FROM request_event e WHERE e.request_id=r.id AND e.type='arrive') AS arrived_at,
          EXISTS (SELECT 1 FROM request_event e WHERE e.request_id=r.id AND e.type='reopen') AS reopened,
          (SELECT count(*) FROM request_supporter s WHERE s.request_id=r.id) AS support_count
-       FROM request r WHERE r.created_at >= $1 ${scope} ORDER BY r.created_at DESC`,
+       FROM request r WHERE r.created_at >= $1 AND r.created_at < $2 ${scope} ORDER BY r.created_at DESC`,
       params,
     );
     const lines: Line[] = rows.map((row) => ({
@@ -75,8 +98,22 @@ export function reportRoutes(ctx: Context): Router {
     "/staff/reports",
     handle(async (req, res) => {
       const { user, days, since, lines } = await load(req);
+      const before = (await load(req, true)).lines;
       const scopeIds = user.role === "institution" ? [user.institution!] : institutionIds;
       res.json({
+        scorecard: scopeIds.map((id) => {
+          const now = summarize(lines.filter((l) => l.institution === id));
+          const prev = summarize(before.filter((l) => l.institution === id));
+          return { institution: id, name: institutions[id].name, ...now, score: scoreOf(now), previous: { score: scoreOf(prev), avgResolutionMinutes: prev.avgResolutionMinutes, avgRating: prev.avgRating } };
+        }),
+        // Where the same kind of problem keeps coming back: input for repair and investment plans.
+        hotspots: hotspotsOf(
+          lines
+            .filter((l) => l.point && !["cancelled", "merged", "referred"].includes(l.status))
+            .map((l) => ({ point: l.point!, category: l.category, weight: 1 + l.supportCount, address: l.address })),
+          3,
+          10,
+        ),
         days,
         since,
         summary: summarize(lines),

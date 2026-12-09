@@ -29,11 +29,11 @@ güçlendirmesi, sonra ürünleştirme. Her adımdan sonra kısa bir değerlendi
 
 ## 4. Belediye merkezi
 
-- [ ] Telefondan (153) gelen talebi panelden vatandaş adına açma.
-- [ ] Günlük özet: dünün sayıları, gecikenler, en yavaş kurum, en düşük puanlı işler.
-- [ ] Kurum karnesi: varış, çözüm, memnuniyet ve yeniden açılma tek puanda; aylık kıyas.
-- [ ] Yatırım için yoğunluk raporu: "Son 90 günde aynı sokakta 9 yol hasarı".
-- [ ] Kim ne yaptı izinin aranabilir olması.
+- [x] Telefondan (153) gelen talebi panelden vatandaş adına açma.
+- [x] Günlük özet: dünün sayıları, gecikenler, en yavaş kurum, en düşük puanlı işler.
+- [x] Kurum karnesi: varış, çözüm, memnuniyet ve yeniden açılma tek puanda; aylık kıyas.
+- [x] Yatırım için yoğunluk raporu: "Son 90 günde aynı sokakta 9 yol hasarı".
+- [x] Kim ne yaptı izinin aranabilir olması.
 
 ## 5. Arayüz ilkeleri (her adımda)
 

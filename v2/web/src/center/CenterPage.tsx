@@ -6,6 +6,7 @@ import { RequestDrawer } from "../components/RequestDrawer.tsx";
 import { DelayFlag, DuplicateFlag, HoldFlag, PhotoFlag, Priority, StatusPill } from "../components/parts.tsx";
 import { NextStep } from "../components/NextStep.tsx";
 import { BulkBar } from "../components/BulkBar.tsx";
+import { PhoneIntake } from "../components/PhoneIntake.tsx";
 
 const filters: { key: string; label: string; match: (r: StaffRequest) => boolean; alert?: boolean }[] = [
   { key: "late", label: "Geciken", match: (r) => !!r.delay, alert: true },
@@ -26,6 +27,7 @@ export function CenterPage() {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [phone, setPhone] = useState(false);
   const toggle = (id: string) => setPicked((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])));
 
   const rows = useMemo(() => {
@@ -50,7 +52,12 @@ export function CenterPage() {
   return (
     <main className="page">
       <div className="spread">
-        <h1>Bütün talepler</h1>
+        <div className="row">
+          <h1>Bütün talepler</h1>
+          <button className="primary" onClick={() => setPhone(true)}>
+            Telefonla gelen talep
+          </button>
+        </div>
         {settings && (
           <div className="switches" aria-label="Yapay zekâ ajanı">
             <button className="switch" aria-pressed={settings.center} onClick={() => void update({ center: !settings.center })}>
@@ -122,6 +129,7 @@ export function CenterPage() {
       </div>
       <BulkBar selected={(data ?? []).filter((r) => picked.has(r.id))} onDone={refresh} onClear={() => setPicked(new Set())} />
       {open && <RequestDrawer id={open} onClose={() => setOpen(null)} nextStep={nextStep} />}
+      {phone && <PhoneIntake onClose={() => setPhone(false)} onCreated={refresh} />}
     </main>
   );
 }

@@ -8,16 +8,20 @@ import { PeoplePage } from "./pages/PeoplePage.tsx";
 import { ReportsPage } from "./pages/ReportsPage.tsx";
 import { MapPage } from "./pages/MapPage.tsx";
 import { IncidentsPage } from "./pages/IncidentsPage.tsx";
+import { SummaryPage } from "./pages/SummaryPage.tsx";
+import { AuditPage } from "./pages/AuditPage.tsx";
 import { ResetPassword } from "./pages/ResetPassword.tsx";
 import { institutions, type InstitutionId } from "@kentbag/shared";
 
 const tabs = [
+  { hash: "#ozet", label: "Özet" },
   { hash: "", label: "Talepler" },
   { hash: "#harita", label: "Harita" },
   { hash: "#ariza", label: "Büyük arıza" },
   { hash: "#duyurular", label: "Duyurular" },
   { hash: "#personel", label: "Personel" },
   { hash: "#raporlar", label: "Raporlar" },
+  { hash: "#kayit", label: "Kayıtlar" },
 ];
 
 function useHash() {
@@ -97,9 +101,11 @@ function Panel() {
       {staff && hash === "#personel" && <PeoplePage role={me.role as "center" | "institution"} institution={me.institution} />}
       {staff && hash === "#raporlar" && <ReportsPage role={me.role as "center" | "institution"} />}
       {staff && hash === "#harita" && <MapPage role={me.role as "center" | "institution"} />}
+      {staff && hash === "#ozet" && <SummaryPage role={me.role as "center" | "institution"} />}
+      {staff && hash === "#kayit" && <AuditPage role={me.role as "center" | "institution"} />}
       {staff && hash === "#ariza" && <IncidentsPage role={me.role as "center" | "institution"} institution={me.institution} />}
-      {me.role === "center" && !tabs.slice(1).some((t) => t.hash === hash) && <CenterPage />}
-      {me.role === "institution" && !tabs.slice(1).some((t) => t.hash === hash) && <InstitutionPage institution={me.institution!} />}
+      {me.role === "center" && !tabs.some((t) => t.hash && t.hash === hash) && <CenterPage />}
+      {me.role === "institution" && !tabs.some((t) => t.hash && t.hash === hash) && <InstitutionPage institution={me.institution!} />}
       {(me.role === "crew" || me.role === "citizen") && (
         <main className="center-screen">
           <div className="panel stack narrow">

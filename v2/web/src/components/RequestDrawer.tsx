@@ -101,6 +101,18 @@ export function RequestDrawer({
               <strong>Gecikti:</strong> {detail.delay.reason}.
             </p>
           )}
+          {detail.intake?.channel === "phone" && (
+            <p className="agent-note">
+              <strong>Telefonla geldi.</strong> Arayan: {detail.intake.callerName}
+              {detail.intake.callerPhone && (
+                <>
+                  {" · "}
+                  <a href={`tel:${detail.intake.callerPhone.replace(/\s/g, "")}`}>{detail.intake.callerPhone}</a>
+                </>
+              )}
+              . Uygulaması olmadığı için bildirim almaz; gerekirse arayın.
+            </p>
+          )}
           {detail.hold && new Date(detail.hold.until) > new Date() && (
             <p className="agent-note">
               <strong>Ekip işi erteledi:</strong> {holdReasons[detail.hold.reason]}

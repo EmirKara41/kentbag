@@ -124,3 +124,12 @@ label.check input { width: 18px; height: 18px; min-height: 0; margin: 0; flex: n
 .bulk-bar input { min-width: 280px; flex: 1; }
 .shift-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
 .shift-row input[type="time"] { width: 110px; }
+/* Center: summary, audit, scorecard */
+.tile.alert { border-color: #f3b5ae; background: #fff5f4; }
+.tile.alert strong { color: var(--alert); }
+.change { font-size: 0.8rem; margin-left: 4px; }
+.change.better { color: var(--done); }
+.change.worse { color: var(--alert); }
+.hotspot-list { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.filters input { min-width: 220px; }
+.audit td { vertical-align: top; }

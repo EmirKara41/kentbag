@@ -30,6 +30,7 @@ import type { CurrentUser } from "./access.ts";
 import type { Row } from "./db.ts";
 import { distanceMeters, NEARBY_METERS } from "./nearby.ts";
 import type { DuplicateHint } from "./duplicates.ts";
+import { hotspotsOf } from "./hotspots.ts";
 
 /** Supporter and merged-request counts, joined onto request rows for staff lists. */
 const WITH_COUNTS = `SELECT r.*,
@@ -39,9 +40,6 @@ const WITH_COUNTS = `SELECT r.*,
   (SELECT d.institution_id FROM request d WHERE d.id::text = r.duplicate_hint->>'id') AS duplicate_institution
   FROM request r`;
 
-type Hotspot = { lat: number; lng: number; count: number; category: string; categoryName: string };
-/** Grid cells of about 250 m; enough to see a street or a block, not a single house. */
-const CELL_METERS = 250;
 
 const institutionEnum = z.enum(institutionIds as [InstitutionId, ...InstitutionId[]]);
 
@@ -67,6 +65,8 @@ export function staffRoutes(ctx: Context): Router {
     return {
       delay: delayOf(r, ctx.now(), activeHold(counts?.hold as Hold | null, ctx.now()) ?? (counts?.hold as Hold | null) ?? null),
       hold: (counts?.hold ?? null) as Hold | null,
+      // Came by phone: who called and how to reach them (staff only).
+      intake: (counts?.intake ?? null) as { channel: "phone"; callerName: string; callerPhone: string } | null,
       feedback: (counts?.feedback ?? null) as { rating: number; comment: string; at: string } | null,
       duplicateHint,
       mergedInto: r.mergedInto,
@@ -312,28 +312,11 @@ export function staffRoutes(ctx: Context): Router {
       const all = rows.map((x) => ({ r: rowToRequest(x), x }));
       const open = all.filter(({ r }) => isOpen(r.status)).map(({ r, x }) => row(r, x, user));
       // Hotspots: everything reported in the period (duplicates merged away are counted once), plus those who joined.
-      const cells = new Map<string, { lat: number; lng: number; count: number; by: Map<string, number> }>();
-      const cellLat = CELL_METERS / 111_000;
-      for (const { r, x } of all) {
-        if (r.createdAt < (params[0] as Date) || ["cancelled", "merged", "referred"].includes(r.status) || !r.point) continue;
-        const cellLng = cellLat / Math.cos((r.point.lat * Math.PI) / 180);
-        const key = `${Math.floor(r.point.lat / cellLat)}:${Math.floor(r.point.lng / cellLng)}`;
-        const weight = 1 + Number(x.support_count ?? 0);
-        const c = cells.get(key) ?? { lat: 0, lng: 0, count: 0, by: new Map<string, number>() };
-        c.lat += r.point.lat * weight;
-        c.lng += r.point.lng * weight;
-        c.count += weight;
-        c.by.set(r.category, (c.by.get(r.category) ?? 0) + weight);
-        cells.set(key, c);
-      }
-      const hotspots: Hotspot[] = [...cells.values()]
-        .filter((c) => c.count >= 2)
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 30)
-        .map((c) => {
-          const top = [...c.by.entries()].sort((a, b) => b[1] - a[1])[0][0] as keyof typeof categories;
-          return { lat: c.lat / c.count, lng: c.lng / c.count, count: c.count, category: top, categoryName: categories[top].name };
-        });
+      const hotspots = hotspotsOf(
+        all
+          .filter(({ r }) => r.createdAt >= (params[0] as Date) && !["cancelled", "merged", "referred"].includes(r.status) && r.point)
+          .map(({ r, x }) => ({ point: r.point!, category: r.category, weight: 1 + Number(x.support_count ?? 0), address: r.address })),
+      );
       res.json({ days, open, hotspots });
     }),
   );
