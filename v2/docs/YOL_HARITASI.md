@@ -5,7 +5,7 @@ güçlendirmesi, sonra ürünleştirme. Her adımdan sonra kısa bir değerlendi
 
 ## 1. Vatandaş (şimdi)
 
-- [ ] **Telefon bildirimleri:** "Ekip yola çıktı" ve "Çözüldü" bildirimleri telefona düşsün. Kod hazır; Firebase projesi gerekiyor (kullanıcının Google hesabıyla açılacak).
+- [x] **Telefon bildirimleri (Android):** Firebase projesi `kentbag` kuruldu; vatandaş 2.6.0 ve ekip 1.2.0 bildirimlerle derlendi. Gerçek telefonda doğrulanacak.
 - [x] **Dürüst bekleme bilgisi:** Gecikme vatandaşa da yumuşak bir dille görünsün; tahmini varış kaydıysa "14:30'dan 15:10'a kaydı" yazsın; gecikmenin belediyeye bildirildiği söylensin.
 - [x] **Kayıtlı yerlerim:** Ev ve iş yeri bir kez seçilsin; o mahallelerin duyuruları ve yakındaki sorunlar ana ekranın başında çıksın.
 - [x] **Mahalleye göre duyuru:** Planlı kesinti duyuruları "senin mahallende" diye öne çıksın.
@@ -48,7 +48,16 @@ güçlendirmesi, sonra ürünleştirme. Her adımdan sonra kısa bir değerlendi
 - [ ] Hız sınırları ve kötüye kullanım denetimi, denetim kaydı.
 - [ ] Bağımsız güvenlik incelemesi.
 
-## 7. Ürünleştirme
+## 7. iOS
+
+- [x] Firebase'de vatandaş iOS uygulaması kaydı (`com.kentbag.vatandas`), yapılandırma dosyası depo dışında
+- [x] Vatandaş ve ekip uygulamalarının Xcode projeleri (`citizen/ios`, `crew/ios`), Türkçe kamera, konum ve fotoğraf izin açıklamaları
+- [ ] Ekip uygulamasının Firebase iOS kaydı (`com.kentbag.ekip`)
+- [ ] Apple Developer hesabı (yıllık ücretli): uygulama kimlikleri, imza, APNs anahtarı → Firebase Cloud Messaging
+- [ ] iOS'ta bildirim için Firebase Messaging eklentisi (iOS'ta cihaz APNs anahtarı verir; sunucu FCM anahtarı bekliyor)
+- [ ] Derleme için bir Mac ve Xcode ya da bulut derleme hizmeti; TestFlight ile deneme, ardından App Store
+
+## 8. Ürünleştirme
 
 - [ ] KVKK: aydınlatma metni, açık rıza, hesap silme, saklama süreleri.
 - [ ] Hata takibi, izleme, düzenli veritabanı yedeği.
