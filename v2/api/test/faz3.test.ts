@@ -111,3 +111,14 @@ test("the map shows open requests and where problems pile up", async () => {
   assert.ok(waterMap.open.every((r: { institution: string }) => r.institution === "water"));
   assert.ok(!waterMap.hotspots.some((h: { category: string }) => h.category === "road"));
 });
+
+test("an institution is not told about a possible duplicate it cannot see", async () => {
+  const first = await report(ali, "water", { lat: 40.5121, lng: 41.9621 });
+  clock = new Date(clock.getTime() + 10 * 60_000);
+  const second = await report(ayse, "water", { lat: 40.5122, lng: 41.9622 });
+  assert.equal((await staffView(second.id, water)).duplicateHint.id, first.id, "water sees it while both are water's");
+  // The first one now belongs to another institution: water may no longer learn about it.
+  await api.db.query("UPDATE request SET institution_id='public-works' WHERE id=$1", [first.id]);
+  assert.equal((await staffView(second.id, water)).duplicateHint, null);
+  assert.equal((await staffView(second.id, center)).duplicateHint.id, first.id, "the center still sees it");
+});

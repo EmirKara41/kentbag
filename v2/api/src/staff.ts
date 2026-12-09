@@ -32,7 +32,8 @@ import type { DuplicateHint } from "./duplicates.ts";
 const WITH_COUNTS = `SELECT r.*,
   (SELECT count(*) FROM request_supporter s WHERE s.request_id = r.id) AS support_count,
   (SELECT count(*) FROM request m WHERE m.merged_into = r.id) AS merged_count,
-  (SELECT d.status FROM request d WHERE d.id::text = r.duplicate_hint->>'id') AS duplicate_status
+  (SELECT d.status FROM request d WHERE d.id::text = r.duplicate_hint->>'id') AS duplicate_status,
+  (SELECT d.institution_id FROM request d WHERE d.id::text = r.duplicate_hint->>'id') AS duplicate_institution
   FROM request r`;
 
 type Hotspot = { lat: number; lng: number; count: number; category: string; categoryName: string };
@@ -47,12 +48,14 @@ export function staffRoutes(ctx: Context): Router {
   const staff = (req: express.Request) => ctx.access.requireRole(req, "center", "institution");
   const actor = (u: CurrentUser): Actor => ({ role: u.role, userId: u.userId, institution: u.institution });
 
-  function row(r: CitizenRequest, counts?: Row) {
+  function row(r: CitizenRequest, counts?: Row, viewer?: CurrentUser) {
     const team = r.teamId ? teamById(r.teamId) : null;
     const hint = (counts?.duplicate_hint ?? null) as DuplicateHint | null;
-    // Suggest a merge only while both requests are still open and nobody has said "keep separate".
+    // Suggest a merge only while both requests are still open, nobody has said "keep separate",
+    // and the viewer may see the other request too (an institution sees only its own).
+    const mayView = !!viewer && (viewer.role === "center" || counts?.duplicate_institution === viewer.institution);
     const duplicateHint =
-      hint && !counts?.duplicate_dismissed && isOpen(r.status) && counts?.duplicate_status && isOpen(counts.duplicate_status) ? hint : null;
+      hint && mayView && !counts?.duplicate_dismissed && isOpen(r.status) && counts?.duplicate_status && isOpen(counts.duplicate_status) ? hint : null;
     return {
       delay: delayOf(r, ctx.now()),
       feedback: (counts?.feedback ?? null) as { rating: number; comment: string; at: string } | null,
@@ -122,7 +125,7 @@ export function staffRoutes(ctx: Context): Router {
         `${WITH_COUNTS} ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY created_at DESC LIMIT 300`,
         params,
       );
-      res.json({ requests: rows.map((x) => row(rowToRequest(x), x)) });
+      res.json({ requests: rows.map((x) => row(rowToRequest(x), x, user)) });
     }),
   );
 
@@ -142,7 +145,7 @@ export function staffRoutes(ctx: Context): Router {
         : null;
       res.json({
         request: {
-          ...row(r, counts),
+          ...row(r, counts, user),
           merged: merged.map((m) => ({ id: m.id, reference: m.reference })),
           mergedIntoReference,
           citizenName,
@@ -263,7 +266,7 @@ export function staffRoutes(ctx: Context): Router {
         .filter((s) => s.distance <= NEARBY_METERS)
         .sort((a, b) => a.distance - b.distance)
         .slice(0, 10)
-        .map(({ x, distance }) => ({ ...row(rowToRequest(x), x), distanceMeters: Math.round(distance) }));
+        .map(({ x, distance }) => ({ ...row(rowToRequest(x), x, user), distanceMeters: Math.round(distance) }));
       res.json({ requests: similar });
     }),
   );
@@ -275,7 +278,7 @@ export function staffRoutes(ctx: Context): Router {
       const user = await staff(req);
       const r = await visible(user, String(req.params.id));
       await ctx.db.query("UPDATE request SET duplicate_dismissed=true WHERE id=$1", [r.id]);
-      res.json({ request: row(r, (await ctx.db.query(`${WITH_COUNTS} WHERE r.id=$1`, [r.id])).rows[0]) });
+      res.json({ request: row(r, (await ctx.db.query(`${WITH_COUNTS} WHERE r.id=$1`, [r.id])).rows[0], user) });
     }),
   );
 
@@ -298,7 +301,7 @@ export function staffRoutes(ctx: Context): Router {
         params,
       );
       const all = rows.map((x) => ({ r: rowToRequest(x), x }));
-      const open = all.filter(({ r }) => isOpen(r.status)).map(({ r, x }) => row(r, x));
+      const open = all.filter(({ r }) => isOpen(r.status)).map(({ r, x }) => row(r, x, user));
       // Hotspots: everything reported in the period (duplicates merged away are counted once), plus those who joined.
       const cells = new Map<string, { lat: number; lng: number; count: number; by: Map<string, number> }>();
       const cellLat = CELL_METERS / 111_000;
