@@ -126,7 +126,13 @@ export function crewRoutes(ctx: Context): Router {
           throw new HttpError(400, "Devam tarihi bugünden sonra ve en fazla 14 gün içinde olmalı.");
         const hold: Hold = { reason: input.reason, note: input.note, until: input.until.toISOString(), at: now.toISOString() };
         const event = await ctx.db.tx(async (q) => {
-          await q.query("UPDATE request SET hold=$2, updated_at=$3 WHERE id=$1", [id, JSON.stringify(hold), now]);
+          // Only while the job is still this team's and still in the crew's hands (checked atomically).
+          const { rows } = await q.query(
+            `UPDATE request SET hold=$2, updated_at=$3
+             WHERE id=$1 AND team_id=$4 AND status IN ('assigned','en_route','on_site') RETURNING id`,
+            [id, JSON.stringify(hold), now, user.teamId],
+          );
+          if (!rows.length) throw new HttpError(409, NOT_YOURS);
           return insertEvent(q, {
             requestId: id,
             status: current.status,
@@ -142,10 +148,11 @@ export function crewRoutes(ctx: Context): Router {
         for (const hook of ctx.hooks) await hook({ before: current, after, event }).catch((e) => console.error("Hook failed", e));
         return void res.json({ job: { id, status: after.status, hold } });
       }
-      // A queued action keeps the time it was done, within reason (last 24 hours, not before the last change).
+      // A queued action says when it was pressed. That is kept for information only; the server's time stays
+      // the record, so delays, arrival times and reports cannot be backdated from a phone.
       const { at } = doneAt.parse(req.body ?? {});
       const now = ctx.now();
-      const when = at && at <= now && at.getTime() >= now.getTime() - DAY && at >= current.updatedAt ? at : now;
+      const claimed = at && at < now && at.getTime() >= now.getTime() - DAY && at >= current.updatedAt ? at : null;
       let action: Action;
       switch (req.params.action) {
         case "depart":
@@ -173,8 +180,14 @@ export function crewRoutes(ctx: Context): Router {
         default:
           throw new HttpError(404, "Bilinmeyen işlem.");
       }
-      const after = await saveTransition({ ...ctx, now: () => when }, id, action, actor(user), {
+      const after = await saveTransition(ctx, id, action, actor(user), {
         inside: async (q) => {
+          if (claimed)
+            await q.query(
+              `UPDATE request_event SET claimed_at=$2
+               WHERE id = (SELECT id FROM request_event WHERE request_id=$1 ORDER BY created_at DESC LIMIT 1)`,
+              [id, claimed],
+            );
           // Moving on, or giving the job back, ends a pause.
           await q.query("UPDATE request SET hold=NULL WHERE id=$1", [id]);
           if (action.type === "resolve" && action.photoIds.length)

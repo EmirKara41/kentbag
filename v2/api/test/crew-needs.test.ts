@@ -69,17 +69,29 @@ test("the crew pauses a job for material; the citizen is told why and until when
   assert.equal((await api.db.query("SELECT hold FROM request WHERE id=$1", [id])).rows[0].hold, null);
 });
 
-test("an action sent late from an offline phone keeps the time it was done", async () => {
+test("an action sent late from an offline phone notes when it was pressed, but the record keeps server time", async () => {
   const { id, crew } = await job("electricity", { lat: 40.55, lng: 41.99 });
   clock = minutes(40);
   const doneAt = minutes(-25);
   await crewDo(crew, id, "depart", { at: doneAt.toISOString() }).expect(200);
-  const ev = (await api.db.query("SELECT created_at FROM request_event WHERE request_id=$1 AND type='depart'", [id])).rows[0];
-  assert.equal(new Date(ev.created_at).toISOString(), doneAt.toISOString());
-  // A time in the future, or before the job's last change, is not trusted.
+  const ev = (await api.db.query("SELECT created_at, claimed_at FROM request_event WHERE request_id=$1 AND type='depart'", [id])).rows[0];
+  assert.equal(new Date(ev.created_at).toISOString(), clock.toISOString(), "server time is the record");
+  assert.equal(new Date(ev.claimed_at).toISOString(), doneAt.toISOString(), "the phone's time is kept as a note");
+  // A time in the future, or before the job's last change, is not kept at all.
   await crewDo(crew, id, "arrive", { remainingMinutes: 30, at: minutes(30).toISOString() }).expect(200);
-  const arrive = (await api.db.query("SELECT created_at FROM request_event WHERE request_id=$1 AND type='arrive'", [id])).rows[0];
-  assert.equal(new Date(arrive.created_at).toISOString(), clock.toISOString());
+  const arrive = (await api.db.query("SELECT claimed_at FROM request_event WHERE request_id=$1 AND type='arrive'", [id])).rows[0];
+  assert.equal(arrive.claimed_at, null);
+});
+
+test("a pause ends when the job goes to another team, and a stale team cannot pause it", async () => {
+  const { id, crew } = await job("water", { lat: 40.548, lng: 41.991 });
+  await crewDo(crew, id, "hold", { reason: "weather", until: minutes(600).toISOString() }).expect(200);
+  const water = await api.login("demo-kurum-water@kentbag.app");
+  const before = (await api.db.query("SELECT team_id FROM request WHERE id=$1", [id])).rows[0].team_id;
+  const other = before === "su-ariza" ? "su-kanal" : "su-ariza";
+  await request(api.app).post(`/api/staff/requests/${id}/assign`).set(water).send({ teamId: other }).expect(200);
+  assert.equal((await api.db.query("SELECT hold FROM request WHERE id=$1", [id])).rows[0].hold, null);
+  await crewDo(crew, id, "hold", { reason: "weather", until: minutes(600).toISOString() }).expect(409);
 });
 
 test("the crew sees how citizens rated their recent work", async () => {

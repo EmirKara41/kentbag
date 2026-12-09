@@ -190,4 +190,12 @@ CREATE TABLE IF NOT EXISTS citizen_place (
 ALTER TABLE request ADD COLUMN IF NOT EXISTS hold jsonb;
 `,
   },
+  {
+    name: "008_event_claimed_at",
+    sql: `
+-- When the crew says they pressed the button (an action queued offline). Informational only: the
+-- event's own time is the server's, so delays, ETAs and reports cannot be backdated.
+ALTER TABLE request_event ADD COLUMN IF NOT EXISTS claimed_at timestamptz;
+`,
+  },
 ];

@@ -151,6 +151,9 @@ export async function saveTransition(
     await writeRequest(q, after);
     // A new team means a new promise; the old arrival time no longer applies.
     if (before.teamId !== after.teamId) await q.query("UPDATE request SET eta_promised=NULL WHERE id=$1", [id]);
+    // A pause belongs to a team working the job; it ends when the job changes hands or leaves the crew.
+    if (before.teamId !== after.teamId || !["assigned", "en_route", "on_site"].includes(after.status))
+      await q.query("UPDATE request SET hold=NULL WHERE id=$1", [id]);
     const stored = await insertEvent(q, event);
     if (mutation.inside) await mutation.inside(q, after);
     for (const teamId of new Set([before.teamId, after.teamId]))

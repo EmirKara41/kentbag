@@ -4,7 +4,7 @@ import { api } from "./app.ts";
 
 /**
  * Crew actions wait here until they reach the server, so "Vardım" or "Bitti" pressed with no signal is not lost.
- * Each keeps the time it was pressed; the server records that time. Kept on the phone (localStorage).
+ * Each says when it was pressed; the server keeps that as a note next to its own time. Kept on the phone (localStorage).
  */
 export type Pending = {
   id: string;
