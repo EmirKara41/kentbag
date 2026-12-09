@@ -114,3 +114,23 @@ test("an institution plans its teams' week; the crew app gets the plan", async (
   assert.deepEqual((await request(api.app).get("/api/crew/queue").set(crew).expect(200)).body.shifts, plan.shifts);
   await request(api.app).put("/api/staff/teams/su-ariza/shifts").set(center).send({ shifts: [] }).expect(200);
 });
+
+test("an outage never pulls in a request another institution is handling", async () => {
+  const moved = await report(ali, "water", { lat: 40.5605, lng: 41.9705 });
+  // The center gave this one to public works (say the pipe is under a road job).
+  await api.db.query("UPDATE request SET institution_id='public-works' WHERE id=$1", [moved.id]);
+  const created = (
+    await request(api.app)
+      .post("/api/staff/incidents")
+      .set(water)
+      .send({ category: "water", title: "Hat arızası", area: { point: { lat: 40.5605, lng: 41.9705 }, radiusMeters: 300 }, hours: 2 })
+      .expect(201)
+  ).body.incident;
+  assert.equal(created.joined, 0);
+  assert.equal((await api.db.query("SELECT merged_into FROM request WHERE id=$1", [moved.id])).rows[0].merged_into, null);
+  // A new report there still joins, by the agent.
+  const fresh = await report(ayse, "water", { lat: 40.5606, lng: 41.9706 });
+  assert.equal(fresh.mergedWith, created.reference);
+  const ev = (await api.db.query("SELECT actor_role FROM request_event WHERE request_id=$1 AND type='merge'", [fresh.id])).rows[0];
+  assert.equal(ev.actor_role, "agent");
+});

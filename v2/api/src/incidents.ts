@@ -43,8 +43,9 @@ async function incidentFor(ctx: Context, r: CitizenRequest): Promise<{ incident:
  */
 export async function joinIncident(ctx: Context, r: CitizenRequest) {
   const found = await incidentFor(ctx, r);
-  if (!found) return false;
-  await mergeInto(ctx, r.id, found.primary, { role: "center", userId: found.incident.created_by });
+  // Only a report that is not another institution's (a new one is not routed yet) joins.
+  if (!found || (r.institution && r.institution !== found.incident.institution_id)) return false;
+  await mergeInto(ctx, r.id, found.primary, { role: "agent" });
   return true;
 }
 
@@ -108,18 +109,21 @@ export function incidentRoutes(ctx: Context): Router {
       const staffActor = { role: user.role as "center" | "institution", userId: user.userId, institution: user.institution };
       if (input.teamId) await saveTransition(ctx, id, { type: "assign", teamId: input.teamId, reason: "Büyük arıza için atandı." }, staffActor);
       else await ctx.agent.processRequest(id).catch((e) => console.error("Agent failed for incident", e));
-      // Reports already open in the area join the incident too.
+      // Reports already open in the area join the incident too: this institution's own, and those not yet
+      // routed anywhere. Requests handed to another institution are left alone.
       const primary = (await getRequest(ctx.db, id))!;
       const { rows } = await ctx.db.query(
         `SELECT * FROM request WHERE category=$1 AND id<>$2 AND lat IS NOT NULL
+           AND (institution_id=$3 OR institution_id IS NULL)
            AND status NOT IN ('resolved','cancelled','rejected','merged','referred')`,
-        [input.category, id],
+        [input.category, id, institution],
       );
       let joined = 0;
       for (const row of rows) {
         const r = rowToRequest(row);
         if (!r.point || metersBetween(r.point, input.area.point) > input.area.radiusMeters) continue;
-        await mergeInto(ctx, r.id, primary, { role: "center", userId: user.userId }).then(
+        // Own requests are merged as the staff member; unrouted ones by the agent on their behalf.
+        await mergeInto(ctx, r.id, primary, r.institution ? staffActor : { role: "agent" }).then(
           () => joined++,
           (e) => console.error("Could not join request to incident", e),
         );

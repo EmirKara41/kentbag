@@ -105,8 +105,11 @@ function authorize(req: CitizenRequest, action: Action, actor: Actor) {
     case "plan":
     case "reject":
     case "complete":
-    case "merge":
       if (!(actor.role === "center" || ownInstitution)) throw forbid();
+      return;
+    case "merge":
+      // The agent joins new reports into a declared major outage; the API checks the institution first.
+      if (!(actor.role === "center" || actor.role === "agent" || ownInstitution)) throw forbid();
       return;
   }
 }
