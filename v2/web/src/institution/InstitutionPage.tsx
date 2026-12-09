@@ -3,7 +3,7 @@ import { clockTime, dateTime, institutions, type InstitutionId } from "@kentbag/
 import { api, type StaffRequest, type StaffRequestDetail, type TeamBoard } from "../api.ts";
 import { usePolling, useAgentSettings } from "../components/hooks.ts";
 import { RequestDrawer } from "../components/RequestDrawer.tsx";
-import { DelayFlag, DuplicateFlag, PhotoFlag, Priority, StatusPill } from "../components/parts.tsx";
+import { DelayFlag, DuplicateFlag, HoldFlag, PhotoFlag, Priority, StatusPill } from "../components/parts.tsx";
 import { NextStep } from "../components/NextStep.tsx";
 
 const WAITING = ["routed", "returned", "reopened"];
@@ -77,7 +77,7 @@ function TeamColumn({ team, onOpen, onChange }: { team: TeamBoard; onOpen: (id: 
       {team.jobs.map((j, i) => (
         <button key={j.id} className="job" onClick={() => onOpen(j.id)}>
           <strong>
-            {i + 1}. {j.categoryName} <DelayFlag delay={j.delay} />
+            {i + 1}. {j.categoryName} <DelayFlag delay={j.delay} /> <HoldFlag hold={j.hold} />
           </strong>
           <span className="muted">
             {j.statusLabel}

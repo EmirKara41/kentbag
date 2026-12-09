@@ -183,4 +183,11 @@ CREATE TABLE IF NOT EXISTS citizen_place (
 );
 `,
   },
+  {
+    name: "007_crew_hold",
+    sql: `
+-- The crew paused the job: why (material, weather, access) and when they expect to continue.
+ALTER TABLE request ADD COLUMN IF NOT EXISTS hold jsonb;
+`,
+  },
 ];

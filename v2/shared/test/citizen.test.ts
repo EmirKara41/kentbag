@@ -30,3 +30,9 @@ test("a notice reaches a place by drawn area or by neighborhood name", () => {
   assert.ok(!noticeCovers({ point: null, radiusMeters: null, neighborhood: "Kale" }, home));
   assert.ok(noticeEverywhere({ point: null, radiusMeters: null, neighborhood: null }));
 });
+
+test("a paused job tells the citizen why and when work continues", () => {
+  const until = new Date(now.getTime() + 20 * 3_600_000);
+  const note = waitNote({ ...base, status: "on_site" }, null, now, { reason: "material", note: "Boru siparişi verildi", until: until.toISOString(), at: now.toISOString() })!;
+  assert.match(note, /erteledi: Malzeme bekleniyor \(Boru siparişi verildi\)\. Tahmini devam:/);
+});

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { dateTime } from "@kentbag/shared";
+import { dateTime, holdReasons } from "@kentbag/shared";
 import { api, type StaffRequestDetail } from "../api.ts";
 import { AiNote, MapView, Priority, RouteStrip, Stars, StatusPill, Timeline } from "./parts.tsx";
 
@@ -99,6 +99,12 @@ export function RequestDrawer({
           {detail.delay && (
             <p className="late-note" role="status">
               <strong>Gecikti:</strong> {detail.delay.reason}.
+            </p>
+          )}
+          {detail.hold && new Date(detail.hold.until) > new Date() && (
+            <p className="agent-note">
+              <strong>Ekip işi erteledi:</strong> {holdReasons[detail.hold.reason]}
+              {detail.hold.note ? ` (${detail.hold.note})` : ""}. Tahmini devam: {dateTime(detail.hold.until)}.
             </p>
           )}
           {detail.duplicateHint && <DuplicateSuggestion detail={detail} refresh={refresh} />}

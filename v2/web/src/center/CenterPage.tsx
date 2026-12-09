@@ -3,7 +3,7 @@ import { clockTime, institutionIds, institutions, isLive, type RequestStatus } f
 import { api, type StaffRequest, type StaffRequestDetail } from "../api.ts";
 import { usePolling, useAgentSettings } from "../components/hooks.ts";
 import { RequestDrawer } from "../components/RequestDrawer.tsx";
-import { DelayFlag, DuplicateFlag, PhotoFlag, Priority, StatusPill } from "../components/parts.tsx";
+import { DelayFlag, DuplicateFlag, HoldFlag, PhotoFlag, Priority, StatusPill } from "../components/parts.tsx";
 import { NextStep } from "../components/NextStep.tsx";
 
 const filters: { key: string; label: string; match: (r: StaffRequest) => boolean; alert?: boolean }[] = [
@@ -97,7 +97,7 @@ export function CenterPage() {
               <strong>
                 {r.categoryName} {r.kind === "improvement" ? <span className="kind-tag">Öneri</span> : <Priority value={r.priority} />}
                 {r.supportCount + r.mergedCount > 0 && <span className="support"> · +{r.supportCount + r.mergedCount} etkilenen</span>}{" "}
-                <PhotoFlag check={r.photoCheck} /> <DelayFlag delay={r.delay} /> <DuplicateFlag hint={r.duplicateHint} />
+                <PhotoFlag check={r.photoCheck} /> <DelayFlag delay={r.delay} /> <HoldFlag hold={r.hold} /> <DuplicateFlag hint={r.duplicateHint} />
               </strong>
               <span className="meta">
                 {r.reference} · {r.address || "Haritada işaretli"}

@@ -1,4 +1,4 @@
-import type { RequestStatus } from "@kentbag/shared";
+import type { Hold, RequestStatus } from "@kentbag/shared";
 
 export type CrewAction = "depart" | "arrive" | "resolve";
 
@@ -28,9 +28,47 @@ export type CrewJob = {
   etaFinish: string | null;
   remainingMinutes: number | null;
   createdAt: string;
+  /** Paused by the crew, with the reason and the date to continue. */
+  hold: Hold | null;
 };
 
 export type Queue = {
   team: { id: string; name: string; institution: string; institutionName: string; onShift: boolean; active: boolean };
   jobs: CrewJob[];
+  /** How citizens rated this team's work in the last 30 days. */
+  thanks: { count: number; average: number; comments: string[] } | null;
 };
+
+/** Tap-to-fill closing notes; the crew can still edit them. */
+export const readyNotes: Record<string, string[]> = {
+  electricity: ["Arıza giderildi, elektrik verildi.", "Sigorta değiştirildi, elektrik verildi.", "Hat onarıldı, elektrik verildi."],
+  water: ["Boru tamir edildi, su verildi.", "Vana değiştirildi, su verildi.", "Kaçak giderildi, su verildi."],
+  waste: ["Konteyner boşaltıldı, çevre temizlendi.", "Moloz ve atıklar toplandı.", "Bölge süpürüldü, atıklar kaldırıldı."],
+  road: ["Çukur yamandı, yol trafiğe açık.", "Asfalt onarıldı, yol güvenli.", "Kapak değiştirildi, yol güvenli."],
+  ice: ["Tuzlama yapıldı, yol açık.", "Kar ve buz temizlendi.", "Kaldırım kumlandı, kayma riski giderildi."],
+};
+
+/** Quick choices for when to continue a paused job, in local time. */
+export function holdChoices(now = new Date()) {
+  const at = (days: number, hour: number) => {
+    const d = new Date(now);
+    d.setDate(d.getDate() + days);
+    d.setHours(hour, 0, 0, 0);
+    return d;
+  };
+  const list = [
+    { label: "Bugün 17:00", until: at(0, 17) },
+    { label: "Yarın 09:00", until: at(1, 9) },
+    { label: "2 gün sonra", until: at(2, 9) },
+    { label: "1 hafta sonra", until: at(7, 9) },
+  ];
+  return list.filter((c) => c.until.getTime() > now.getTime() + 30 * 60_000);
+}
+
+/** All jobs in order in the phone's map app (Google Maps directions, up to 9 stops on the way). */
+export function routeUrl(points: { lat: number; lng: number }[]) {
+  if (!points.length) return null;
+  const last = points[points.length - 1];
+  const via = points.slice(0, -1).slice(0, 9).map((p) => `${p.lat},${p.lng}`).join("|");
+  return `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${last.lat},${last.lng}${via ? `&waypoints=${encodeURIComponent(via)}` : ""}`;
+}

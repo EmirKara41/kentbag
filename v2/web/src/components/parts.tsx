@@ -15,6 +15,12 @@ export function PhotoFlag({ check }: { check?: { verdict: string } | null }) {
   return null;
 }
 
+/** Paused by the crew with a date to continue. */
+export function HoldFlag({ hold }: { hold?: { until: string } | null }) {
+  if (!hold || new Date(hold.until) <= new Date()) return null;
+  return <span className="pill wait">Ertelendi</span>;
+}
+
 /** Late at its current stage; the reason is in the drawer and the tooltip. */
 export function DelayFlag({ delay }: { delay?: { reason: string } | null }) {
   if (!delay) return null;

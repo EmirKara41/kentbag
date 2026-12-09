@@ -135,7 +135,8 @@ export function citizenRoutes(ctx: Context): Router {
     const joined = own && (await othersAffected(r.id));
     const extra = (await ctx.db.query("SELECT referral, feedback FROM request WHERE id=$1", [r.id])).rows[0] ?? {};
     // For a merged request, the promise of the request it follows.
-    const promised = (await ctx.db.query("SELECT eta_promised FROM request WHERE id=$1", [shown.mergedInto ?? r.id])).rows[0]?.eta_promised;
+    const followed = (await ctx.db.query("SELECT eta_promised, hold FROM request WHERE id=$1", [shown.mergedInto ?? r.id])).rows[0] ?? {};
+    const promised = followed.eta_promised;
     const feedback = own ? ((extra.feedback ?? null) as Feedback | null) : null;
     return {
       ...citizenView(shown, events, link),
@@ -149,7 +150,7 @@ export function citizenRoutes(ctx: Context): Router {
       feedback,
       canRate: own && !feedback && shown.status === "resolved",
       // Slower than it should be: one honest sentence about why.
-      waitNote: waitNote(shown, promised ? new Date(promised) : null, ctx.now()),
+      waitNote: waitNote(shown, promised ? new Date(promised) : null, ctx.now(), followed.hold ?? null),
     };
   }
 

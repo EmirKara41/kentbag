@@ -27,3 +27,10 @@ test("closed requests and fresh improvements are never late", () => {
   assert.equal(delayOf({ ...base, kind: "improvement", status: "routed", updatedAt: ago(60 * 24 * 3) }, now), null);
   assert.match(delayOf({ ...base, kind: "improvement", status: "routed", updatedAt: ago(60 * 24 * 8) }, now)!.reason, /8 gün/);
 });
+
+test("a job the crew paused with a date is not late until that date has passed", () => {
+  const hold = (until: Date) => ({ reason: "material" as const, note: "", until: until.toISOString(), at: ago(60).toISOString() });
+  const job = { ...base, status: "on_site" as const, updatedAt: ago(600), etaFinish: ago(300) };
+  assert.equal(delayOf(job, now, hold(new Date(now.getTime() + 3_600_000))), null);
+  assert.match(delayOf(job, now, hold(ago(20)))!.reason, /Ertelenen iş için verilen tarih geçti/);
+});

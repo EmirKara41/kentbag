@@ -1,6 +1,6 @@
 import type { CitizenRequest, Point } from "./types.ts";
-import { delayOf } from "./delay.ts";
-import { clockTime } from "./stages.ts";
+import { delayOf, holdReasons, type Hold } from "./delay.ts";
+import { clockTime, dateTime } from "./stages.ts";
 
 export function metersBetween(a: Point, b: Point) {
   const rad = (d: number) => (d * Math.PI) / 180;
@@ -21,13 +21,16 @@ export function waitNote(
   r: Pick<CitizenRequest, "status" | "kind" | "updatedAt" | "etaArrival" | "etaFinish">,
   promised: Date | null,
   now: Date,
+  hold: Hold | null = null,
 ): string | null {
+  if (hold && ["assigned", "en_route", "on_site"].includes(r.status) && new Date(hold.until) > now)
+    return `Ekip işi erteledi: ${holdReasons[hold.reason]}${hold.note ? ` (${hold.note})` : ""}. Tahmini devam: ${dateTime(hold.until)}.`;
   if ((r.status === "assigned" || r.status === "en_route") && promised && r.etaArrival) {
     const slip = Math.round((r.etaArrival.getTime() - promised.getTime()) / 60_000);
     if (slip >= SLIP_MINUTES)
       return `Ekip bir önceki işte beklenenden uzun kaldı. Tahmini varış ${clockTime(promised)} idi, şimdi ${clockTime(r.etaArrival)}.`;
   }
-  const delay = delayOf(r, now);
+  const delay = delayOf(r, now, hold);
   if (!delay) return null;
   const told = "Gecikme belediye panelinde işaretlendi.";
   if (r.kind === "improvement") return `Önerin hâlâ değerlendirmede. ${told}`;

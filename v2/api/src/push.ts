@@ -112,7 +112,7 @@ export function pushHook(db: Db, send: PushSend): ChangeHook {
     }
   }
   return async ({ before, after, event }) => {
-    const title = (after.kind === "improvement" ? improvementTitle : citizenTitle)[after.status];
+    const title = event.type === "hold" ? "İş ertelendi" : (after.kind === "improvement" ? improvementTitle : citizenTitle)[after.status];
     if (event.public && event.actorRole !== "citizen" && title) {
       await deliver([after.citizenId], {
         title,

@@ -107,3 +107,19 @@ button.sticky { position: sticky; bottom: 12px; box-shadow: 0 6px 20px rgba(29, 
 .outage { border-color: #c6dcf3; background: #eef4fb; }
 .kind-switch.three { grid-template-columns: repeat(3, 1fr); }
 .settings-link { display: grid; gap: 2px; text-align: left; font-weight: 400; padding: 14px 16px; border-radius: var(--radius-m); }
+
+/* Crew: big targets for gloved hands, high contrast outdoors */
+.crew button.go.huge { min-height: 76px; font-size: 1.45rem; font-weight: 700; border-radius: 16px; }
+.crew .secondary-actions { gap: 18px; flex-wrap: wrap; }
+.crew .secondary-actions .link { min-height: 44px; font-size: 1.02rem; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choices button { min-height: 48px; padding: 8px 14px; border-radius: 12px; text-align: left; }
+.choices button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.outbox { margin: 0; padding: 10px 12px; border-radius: var(--radius-s); background: #eef4fb; border-left: 4px solid var(--civic); }
+.outbox.offline { background: #fff4e5; border-left-color: #e08a00; font-weight: 700; }
+.queue-item.held { border-left: 6px solid #e08a00; }
+.route summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+.route-map { height: 240px; border-radius: var(--radius-s); margin: 8px 0; }
+.stop-pin span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--signal); color: var(--ink); border: 3px solid var(--ink); font-weight: 700; font-size: 0.9rem; box-sizing: border-box; }
+.thanks { display: grid; gap: 6px; }
+.thanks q { font-style: italic; color: var(--ink-soft); }

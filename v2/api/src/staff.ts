@@ -2,7 +2,9 @@ import express, { type Router } from "express";
 import { z } from "zod";
 import {
   categories,
+  activeHold,
   delayOf,
+  type Hold,
   outsideServiceArea,
   referralContacts,
   referralMessage,
@@ -57,7 +59,8 @@ export function staffRoutes(ctx: Context): Router {
     const duplicateHint =
       hint && mayView && !counts?.duplicate_dismissed && isOpen(r.status) && counts?.duplicate_status && isOpen(counts.duplicate_status) ? hint : null;
     return {
-      delay: delayOf(r, ctx.now()),
+      delay: delayOf(r, ctx.now(), activeHold(counts?.hold as Hold | null, ctx.now()) ?? (counts?.hold as Hold | null) ?? null),
+      hold: (counts?.hold ?? null) as Hold | null,
       feedback: (counts?.feedback ?? null) as { rating: number; comment: string; at: string } | null,
       duplicateHint,
       mergedInto: r.mergedInto,

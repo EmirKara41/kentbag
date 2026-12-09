@@ -3,6 +3,17 @@ import type { CitizenRequest } from "./types.ts";
 /** A request that has waited longer than it should at its current stage, and why. */
 export type Delay = { minutes: number; reason: string };
 
+/** The crew paused the job (material, weather, access) and said when they will continue. */
+export type HoldReason = "material" | "weather" | "access" | "other";
+export type Hold = { reason: HoldReason; note: string; until: string; at: string };
+export const holdReasons: Record<HoldReason, string> = {
+  material: "Malzeme bekleniyor",
+  weather: "Hava koşulları uygun değil",
+  access: "Yere ulaşılamıyor",
+  other: "Başka bir neden",
+};
+export const activeHold = (hold: Hold | null | undefined, now: Date) => (hold && new Date(hold.until) > now ? hold : null);
+
 /** How long each stage may take before the panel calls it late (minutes; improvements in days). */
 export const delayLimits = { received: 15, waiting: 30, arrivalGrace: 15, finishGrace: 15, improvementDays: 7 };
 
@@ -14,7 +25,16 @@ const span = (m: number) => (m < 60 ? `${m} dk` : m < 1440 ? `${Math.floor(m / 6
  * Is this request late at its current stage? Waiting stages count from the last change (updatedAt);
  * crew stages count from the promised arrival or finish time.
  */
-export function delayOf(r: Pick<CitizenRequest, "status" | "kind" | "updatedAt" | "etaArrival" | "etaFinish">, now: Date): Delay | null {
+export function delayOf(
+  r: Pick<CitizenRequest, "status" | "kind" | "updatedAt" | "etaArrival" | "etaFinish">,
+  now: Date,
+  hold: Hold | null = null,
+): Delay | null {
+  // Paused by the crew with a date: not late until that date has passed.
+  if (hold && ["assigned", "en_route", "on_site"].includes(r.status)) {
+    const over = since(new Date(hold.until), now);
+    return over >= 0 ? { minutes: over, reason: `Ertelenen iş için verilen tarih geçti (${span(Math.max(1, over))})` } : null;
+  }
   const waited = since(r.updatedAt, now);
   if (r.kind === "improvement") {
     if ((r.status === "received" || r.status === "routed") && waited >= delayLimits.improvementDays * 1440)

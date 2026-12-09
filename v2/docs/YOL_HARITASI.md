@@ -5,7 +5,7 @@ güçlendirmesi, sonra ürünleştirme. Her adımdan sonra kısa bir değerlendi
 
 ## 1. Vatandaş (şimdi)
 
-- [x] **Telefon bildirimleri (Android):** Firebase projesi `kentbag` kuruldu; vatandaş 2.6.0 ve ekip 1.2.0 bildirimlerle derlendi. Gerçek telefonda doğrulanacak.
+- [x] **Telefon bildirimleri (Android):** Firebase projesi `kentbag` kuruldu; vatandaş 2.6.0 ve ekip 1.2.0 bildirimlerle derlendi. Gerçek telefonda doğrulandı (9 Aralık 2026).
 - [x] **Dürüst bekleme bilgisi:** Gecikme vatandaşa da yumuşak bir dille görünsün; tahmini varış kaydıysa "14:30'dan 15:10'a kaydı" yazsın; gecikmenin belediyeye bildirildiği söylensin.
 - [x] **Kayıtlı yerlerim:** Ev ve iş yeri bir kez seçilsin; o mahallelerin duyuruları ve yakındaki sorunlar ana ekranın başında çıksın.
 - [x] **Mahalleye göre duyuru:** Planlı kesinti duyuruları "senin mahallende" diye öne çıksın.
@@ -14,11 +14,11 @@ güçlendirmesi, sonra ürünleştirme. Her adımdan sonra kısa bir değerlendi
 
 ## 2. Saha ekibi
 
-- [ ] Çevrimdışı kuyruk: "Vardım", "Bitti" ve fotoğraflar sinyal gelince kendiliğinden gönderilsin.
-- [ ] "Malzeme bekliyor / ertelendi" durumu: neden ve yeni tarih; vatandaş da görsün.
-- [ ] Eldivenle basılabilen büyük düğmeler, hazır kapanış notları, sesli not.
-- [ ] Günün rotası: işler haritada sıralı, tek dokunuşla navigasyona.
-- [ ] Ekibe teşekkür: vatandaş puanları ve notları ekibe de görünsün.
+- [x] Çevrimdışı kuyruk: "Vardım", "Bitti" ve fotoğraflar sinyal gelince kendiliğinden gönderilsin.
+- [x] "Malzeme bekliyor / ertelendi" durumu: neden ve yeni tarih; vatandaş da görsün.
+- [x] Eldivenle basılabilen büyük düğmeler, hazır kapanış notları, klavye mikrofonuyla sesli not.
+- [x] Günün rotası: işler haritada sıralı, tek dokunuşla navigasyona.
+- [x] Ekibe teşekkür: vatandaş puanları ve notları ekibe de görünsün.
 
 ## 3. Aracı kurum
 

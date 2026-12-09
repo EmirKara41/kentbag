@@ -68,6 +68,8 @@ export type StaffRequest = {
   resolutionCheck?: { verdict: "confirmed" | "unclear" | "mismatch"; note: string } | null;
   /** Late at its current stage, and why (null when on time). */
   delay: { minutes: number; reason: string } | null;
+  /** Paused by the crew: reason and the date they will continue. */
+  hold?: { reason: "material" | "weather" | "access" | "other"; note: string; until: string; at: string } | null;
   /** The citizen's rating after the fix. */
   feedback: { rating: number; comment: string; at: string } | null;
   /** A likely earlier report of the same problem, suggested for merging. */
