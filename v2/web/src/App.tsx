@@ -6,11 +6,13 @@ import { InstitutionPage } from "./institution/InstitutionPage.tsx";
 import { AnnouncementsPage } from "./pages/AnnouncementsPage.tsx";
 import { PeoplePage } from "./pages/PeoplePage.tsx";
 import { ReportsPage } from "./pages/ReportsPage.tsx";
+import { MapPage } from "./pages/MapPage.tsx";
 import { ResetPassword } from "./pages/ResetPassword.tsx";
 import { institutions, type InstitutionId } from "@kentbag/shared";
 
 const tabs = [
   { hash: "", label: "Talepler" },
+  { hash: "#harita", label: "Harita" },
   { hash: "#duyurular", label: "Duyurular" },
   { hash: "#personel", label: "Personel" },
   { hash: "#raporlar", label: "Raporlar" },
@@ -92,6 +94,7 @@ function Panel() {
       )}
       {staff && hash === "#personel" && <PeoplePage role={me.role as "center" | "institution"} institution={me.institution} />}
       {staff && hash === "#raporlar" && <ReportsPage role={me.role as "center" | "institution"} />}
+      {staff && hash === "#harita" && <MapPage role={me.role as "center" | "institution"} />}
       {me.role === "center" && !tabs.slice(1).some((t) => t.hash === hash) && <CenterPage />}
       {me.role === "institution" && !tabs.slice(1).some((t) => t.hash === hash) && <InstitutionPage institution={me.institution!} />}
       {(me.role === "crew" || me.role === "citizen") && (

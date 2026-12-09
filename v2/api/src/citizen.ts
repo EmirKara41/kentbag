@@ -10,6 +10,7 @@ import { HttpError } from "./errors.ts";
 import { citizenView, getEvents, getRequest, insertEvent, photoLinker, rowToRequest, saveTransition } from "./requests.ts";
 import { verifyPhotoUrl } from "./photos.ts";
 import { stripMetadata } from "./metadata.ts";
+import { noteDuplicate } from "./duplicates.ts";
 import { distanceMeters, NEARBY_METERS } from "./nearby.ts";
 
 const point = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
@@ -24,6 +25,7 @@ const createBody = z.object({
 });
 const noteBody = z.object({ note: z.string(), photoIds: z.array(z.uuid()).max(3).default([]) });
 const reasonBody = z.object({ reason: z.string() });
+const feedbackBody = z.object({ rating: z.number().int().min(1).max(5), comment: z.string().trim().max(500).default("") });
 const nearbyQuery = z.object({
   lat: z.coerce.number().min(-90).max(90),
   lng: z.coerce.number().min(-180).max(180),
@@ -131,6 +133,8 @@ export function citizenRoutes(ctx: Context): Router {
     const primaryDone = r.status === "merged" && !isOpen(shown.status);
     // Others joined this very request: it is no longer the reporter's alone to cancel.
     const joined = own && (await othersAffected(r.id));
+    const extra = (await ctx.db.query("SELECT referral, feedback FROM request WHERE id=$1", [r.id])).rows[0] ?? {};
+    const feedback = own ? ((extra.feedback ?? null) as Feedback | null) : null;
     return {
       ...citizenView(shown, events, link),
       relation: own ? ("own" as const) : ("following" as const),
@@ -138,9 +142,15 @@ export function citizenRoutes(ctx: Context): Router {
       othersAffected: await othersAffected(shown.mergedInto ?? r.id),
       canReopen: own && shown.kind === "issue" && (r.status === "resolved" || primaryDone),
       canCancel: own && !joined && (isOpen(r.status) || (r.status === "merged" && !primaryDone)),
-      referral: r.status === "referred" ? ((await ctx.db.query("SELECT referral FROM request WHERE id=$1", [r.id])).rows[0]?.referral ?? null) : null,
+      referral: r.status === "referred" ? (extra.referral ?? null) : null,
+      // After the work is done, the reporter confirms it and rates it once.
+      feedback,
+      canRate: own && !feedback && shown.status === "resolved",
     };
   }
+
+  /** The reporter's confirmation of a finished job. A "not fixed" answer reopens instead (see /reopen). */
+  type Feedback = { rating: number; comment: string; at: string };
 
   async function visibleTo(userId: string, id: string) {
     const r = await getRequest(ctx.db, id);
@@ -224,6 +234,8 @@ export function citizenRoutes(ctx: Context): Router {
         const again = await ctx.db.query(`SELECT id FROM request WHERE citizen_id=$1 AND client_request_id=$2`, [user.userId, input.clientRequestId]);
         return void res.status(200).json({ request: await view(again.rows[0].id, user.userId) });
       }
+      // Staff see a merge suggestion when the same problem was reported nearby shortly before.
+      await noteDuplicate(ctx.db, created).catch((e) => console.error("Duplicate check failed", e));
       try {
         await ctx.agent.processRequest(created.id);
       } catch (error) {
@@ -377,12 +389,30 @@ export function citizenRoutes(ctx: Context): Router {
       }
       await ownPhotos(user.userId, input.photoIds, r.id);
       await saveTransition(ctx, r.id, { type: "reopen", note: input.note, photoIds: input.photoIds }, { role: "citizen", userId: user.userId });
+      // Not fixed after all: any earlier rating no longer stands; they rate again after the next fix.
+      await ctx.db.query("UPDATE request SET feedback=NULL WHERE id=$1", [r.id]);
       if (input.photoIds.length) await ctx.db.query(`UPDATE photo SET request_id=$1 WHERE id = ANY($2::uuid[])`, [r.id, input.photoIds]);
       try {
         await ctx.agent.processRequest(r.id);
       } catch (error) {
         console.error("Agent failed; sweep will retry", error);
       }
+      res.json({ request: await view(r.id, user.userId) });
+    }),
+  );
+
+  /** "Yes, it is fixed": the reporter confirms the job and rates it 1-5, once per fix. */
+  router.post(
+    "/requests/:id/feedback",
+    handle(async (req, res) => {
+      const user = await ctx.access.requireUser(req);
+      const r = await ownRequest(user.userId, String(req.params.id));
+      const input = feedbackBody.parse(req.body);
+      const shown = (await view(r.id, user.userId)) as { canRate: boolean; feedback: unknown };
+      if (shown.feedback) throw new HttpError(409, "Bu iş için puanını zaten verdin.");
+      if (!shown.canRate) throw new HttpError(409, "İş tamamlanınca puan verebilirsin.");
+      const feedback: Feedback = { rating: input.rating, comment: input.comment, at: ctx.now().toISOString() };
+      await ctx.db.query("UPDATE request SET feedback=$2 WHERE id=$1", [r.id, JSON.stringify(feedback)]);
       res.json({ request: await view(r.id, user.userId) });
     }),
   );

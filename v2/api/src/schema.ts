@@ -151,4 +151,14 @@ ALTER TABLE request ADD COLUMN IF NOT EXISTS resolution_check jsonb;
 ALTER TABLE request ADD COLUMN IF NOT EXISTS referral jsonb;
 `,
   },
+  {
+    name: "005_feedback_duplicates",
+    sql: `
+-- The citizen's confirmation and 1-5 rating after a request is resolved.
+ALTER TABLE request ADD COLUMN IF NOT EXISTS feedback jsonb;
+-- A possible earlier report of the same problem, suggested to staff for merging.
+ALTER TABLE request ADD COLUMN IF NOT EXISTS duplicate_hint jsonb;
+ALTER TABLE request ADD COLUMN IF NOT EXISTS duplicate_dismissed boolean NOT NULL DEFAULT false;
+`,
+  },
 ];

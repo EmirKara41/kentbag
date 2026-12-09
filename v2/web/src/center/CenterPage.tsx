@@ -3,16 +3,18 @@ import { clockTime, institutionIds, institutions, isLive, type RequestStatus } f
 import { api, type StaffRequest, type StaffRequestDetail } from "../api.ts";
 import { usePolling, useAgentSettings } from "../components/hooks.ts";
 import { RequestDrawer } from "../components/RequestDrawer.tsx";
-import { PhotoFlag, Priority, StatusPill } from "../components/parts.tsx";
+import { DelayFlag, DuplicateFlag, PhotoFlag, Priority, StatusPill } from "../components/parts.tsx";
 import { NextStep } from "../components/NextStep.tsx";
 
-const filters: { key: string; label: string; match: (s: RequestStatus, kind: string) => boolean }[] = [
-  { key: "received", label: "Onay bekleyen", match: (s) => s === "received" },
-  { key: "waiting", label: "Atama bekleyen", match: (s, k) => k === "issue" && (s === "routed" || s === "returned" || s === "reopened") },
-  { key: "ideas", label: "Öneriler", match: (s, k) => k === "improvement" && (s === "routed" || s === "planned") },
-  { key: "live", label: "Sahada", match: isLive },
-  { key: "resolved", label: "Çözülen", match: (s) => s === "resolved" },
-  { key: "referred", label: "Yetki dışı", match: (s) => s === "referred" },
+const filters: { key: string; label: string; match: (r: StaffRequest) => boolean; alert?: boolean }[] = [
+  { key: "late", label: "Geciken", match: (r) => !!r.delay, alert: true },
+  { key: "duplicates", label: "Olası tekrar", match: (r) => !!r.duplicateHint },
+  { key: "received", label: "Onay bekleyen", match: (r) => r.status === "received" },
+  { key: "waiting", label: "Atama bekleyen", match: (r) => r.kind === "issue" && (r.status === "routed" || r.status === "returned" || r.status === "reopened") },
+  { key: "ideas", label: "Öneriler", match: (r) => r.kind === "improvement" && (r.status === "routed" || r.status === "planned") },
+  { key: "live", label: "Sahada", match: (r) => isLive(r.status as RequestStatus) },
+  { key: "resolved", label: "Çözülen", match: (r) => r.status === "resolved" },
+  { key: "referred", label: "Yetki dışı", match: (r) => r.status === "referred" },
 ];
 
 export function CenterPage() {
@@ -27,7 +29,7 @@ export function CenterPage() {
     const f = filters.find((x) => x.key === filter);
     const q = query.trim().toLocaleLowerCase("tr");
     return (data ?? []).filter(
-      (r) => (!f || f.match(r.status, r.kind)) && (!q || `${r.reference} ${r.address} ${r.description}`.toLocaleLowerCase("tr").includes(q)),
+      (r) => (!f || f.match(r)) && (!q || `${r.reference} ${r.address} ${r.description}`.toLocaleLowerCase("tr").includes(q)),
     );
   }, [data, filter, query]);
 
@@ -71,12 +73,20 @@ export function CenterPage() {
         <p className="agent-note">Ajan kapalı. Yeni talepler "Onay bekleyen" listesinde durur; kurumu siz seçersiniz.</p>
       )}
       <div className="counters">
-        {filters.map((f) => (
-          <button key={f.key} className="counter" aria-pressed={filter === f.key} onClick={() => setFilter(filter === f.key ? null : f.key)}>
-            <span className="muted">{f.label}</span>
-            <strong className="num">{data ? data.filter((r) => f.match(r.status, r.kind)).length : "–"}</strong>
-          </button>
-        ))}
+        {filters.map((f) => {
+          const count = data ? data.filter(f.match).length : null;
+          return (
+            <button
+              key={f.key}
+              className={`counter ${f.alert && count ? "alert" : ""}`}
+              aria-pressed={filter === f.key}
+              onClick={() => setFilter(filter === f.key ? null : f.key)}
+            >
+              <span className="muted">{f.label}</span>
+              <strong className="num">{count ?? "–"}</strong>
+            </button>
+          );
+        })}
       </div>
       <input aria-label="Taleplerde ara" placeholder="Talep numarası, adres veya açıklama ara" value={query} onChange={(e) => setQuery(e.target.value)} />
       {error && <p className="error">{error}</p>}
@@ -87,7 +97,7 @@ export function CenterPage() {
               <strong>
                 {r.categoryName} {r.kind === "improvement" ? <span className="kind-tag">Öneri</span> : <Priority value={r.priority} />}
                 {r.supportCount + r.mergedCount > 0 && <span className="support"> · +{r.supportCount + r.mergedCount} etkilenen</span>}{" "}
-                <PhotoFlag check={r.photoCheck} />
+                <PhotoFlag check={r.photoCheck} /> <DelayFlag delay={r.delay} /> <DuplicateFlag hint={r.duplicateHint} />
               </strong>
               <span className="meta">
                 {r.reference} · {r.address || "Haritada işaretli"}

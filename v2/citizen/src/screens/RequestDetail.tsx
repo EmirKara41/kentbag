@@ -5,6 +5,74 @@ import { RouteStrip, etaLine } from "../../../shared/client/RouteStrip.tsx";
 import { onResume } from "../../../shared/client/native.ts";
 import { ContactList } from "../../../shared/client/Referral.tsx";
 
+function Stars({ value }: { value: number }) {
+  return (
+    <span className="stars" aria-label={`5 üzerinden ${value}`}>
+      <span aria-hidden="true">{"★".repeat(value)}</span>
+      <span aria-hidden="true" className="off">
+        {"★".repeat(5 - value)}
+      </span>
+    </span>
+  );
+}
+
+const ratingWords = ["", "Çok kötü", "Kötü", "İdare eder", "İyi", "Çok iyi"];
+
+/** "Is it really fixed?" Yes: rate the job 1-5. No: reopen it (the existing form). */
+function ConfirmFix({ r, onRated, onNotFixed }: { r: CitizenView; onRated: (r: CitizenView) => void; onNotFixed?: () => void }) {
+  const [step, setStep] = useState<"ask" | "rate">("ask");
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function send() {
+    setBusy(true);
+    setError("");
+    try {
+      onRated((await api.call<{ request: CitizenView }>(`/api/requests/${r.id}/feedback`, { body: { rating, comment } })).request);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Puan gönderilemedi.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (step === "ask")
+    return (
+      <div className="confirm-fix stack">
+        <strong>{r.kind === "improvement" ? "Önerin istediğin gibi yapıldı mı?" : "Sorun gerçekten çözüldü mü?"}</strong>
+        <div className="row">
+          <button className="primary" onClick={() => setStep("rate")}>
+            Evet, çözüldü
+          </button>
+          {onNotFixed && <button onClick={onNotFixed}>Hayır, devam ediyor</button>}
+        </div>
+      </div>
+    );
+  return (
+    <div className="confirm-fix stack">
+      <strong id="rate-title">Hizmeti puanla</strong>
+      <div className="rate" role="radiogroup" aria-labelledby="rate-title">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} role="radio" aria-checked={rating === n} aria-label={`${n} — ${ratingWords[n]}`} className={n <= rating ? "on" : ""} onClick={() => setRating(n)}>
+            ★
+          </button>
+        ))}
+      </div>
+      <span className="muted">{rating ? ratingWords[rating] : "Bir yıldıza dokun."}</span>
+      <label>
+        Eklemek istediğin bir şey var mı? (isteğe bağlı)
+        <textarea value={comment} maxLength={500} onChange={(e) => setComment(e.target.value)} placeholder="Örn. Ekip çok hızlı geldi." />
+      </label>
+      {error && <p className="error">{error}</p>}
+      <button className="primary" disabled={!rating || busy} onClick={() => void send()}>
+        Puanı gönder
+      </button>
+    </div>
+  );
+}
+
 export function RequestDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const [r, setR] = useState<CitizenView | null>(null);
   const [error, setError] = useState("");
@@ -114,9 +182,13 @@ export function RequestDetail({ id, onBack }: { id: string; onBack: () => void }
                   <img key={p} src={p} alt="Ekibin kapanış fotoğrafı" />
                 ))}
               </div>
-              {r.canReopen && form !== "reopen" && (
-                <button onClick={() => setForm("reopen")}>Sorun devam ediyor</button>
+              {r.feedback && (
+                <p className="rated">
+                  Puanın <Stars value={r.feedback.rating} />. Teşekkürler, değerlendirmen ilgili kuruma iletildi.
+                </p>
               )}
+              {r.canRate && form !== "reopen" && <ConfirmFix r={r} onRated={setR} onNotFixed={r.canReopen ? () => setForm("reopen") : undefined} />}
+              {!r.canRate && r.canReopen && form !== "reopen" && <button onClick={() => setForm("reopen")}>Sorun devam ediyor</button>}
             </section>
           )}
           {form !== "none" && (

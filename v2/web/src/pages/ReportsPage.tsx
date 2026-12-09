@@ -10,6 +10,7 @@ const ranges = [
 
 const duration = (m: number | null) => (m == null ? "–" : m < 60 ? `${m} dk` : `${Math.floor(m / 60)} sa ${m % 60} dk`);
 const percent = (p: number | null) => (p == null ? "–" : `%${p}`);
+const rating = (s: Summary) => (s.avgRating == null ? "–" : `${s.avgRating.toLocaleString("tr-TR")} / 5`);
 
 function Tile({ label, value, note }: { label: string; value: string | number; note: string }) {
   return (
@@ -34,6 +35,7 @@ function Rows({ rows, first }: { rows: (Summary & { name: string })[]; first: st
             <th className="num">Ort. varış</th>
             <th className="num">Ort. çözüm</th>
             <th className="num">Yeniden açılma</th>
+            <th className="num">Memnuniyet</th>
           </tr>
         </thead>
         <tbody>
@@ -46,6 +48,7 @@ function Rows({ rows, first }: { rows: (Summary & { name: string })[]; first: st
               <td className="num">{duration(r.avgArrivalMinutes)}</td>
               <td className="num">{duration(r.avgResolutionMinutes)}</td>
               <td className="num">{percent(r.reopenRate)}</td>
+              <td className="num">{rating(r)}</td>
             </tr>
           ))}
         </tbody>
@@ -103,6 +106,7 @@ export function ReportsPage({ role }: { role: "center" | "institution" }) {
             <Tile label="Ortalama varış" value={duration(s.avgArrivalMinutes)} note="bildirimden ekibin sahaya varışına" />
             <Tile label="Ortalama çözüm" value={duration(s.avgResolutionMinutes)} note="bildirimden kapanışa (arızalar)" />
             <Tile label="Yeniden açılma" value={percent(s.reopenRate)} note="kapanıp vatandaşın yeniden açtığı" />
+            <Tile label="Vatandaş memnuniyeti" value={rating(s)} note={s.ratingCount ? `${s.ratingCount} değerlendirme` : "henüz değerlendirme yok"} />
           </div>
           {role === "center" && (
             <section className="stack">

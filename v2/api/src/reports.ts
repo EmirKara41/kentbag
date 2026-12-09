@@ -11,6 +11,7 @@ type Line = ReturnType<typeof rowToRequest> & {
   arrivedAt: Date | null;
   reopened: boolean;
   supportCount: number;
+  rating: number | null;
 };
 
 const minutesBetween = (a: Date, b: Date) => Math.max(0, Math.round((b.getTime() - a.getTime()) / 60_000));
@@ -21,6 +22,7 @@ function summarize(lines: Line[]) {
   const arrival = issues.filter((l) => l.arrivedAt).map((l) => minutesBetween(l.createdAt, l.arrivedAt!));
   const resolution = issues.filter((l) => l.status === "resolved" && l.resolvedAt).map((l) => minutesBetween(l.createdAt, l.resolvedAt!));
   const everResolved = issues.filter((l) => l.status === "resolved" || l.reopened);
+  const ratings = lines.flatMap((l) => (l.rating == null ? [] : [l.rating]));
   return {
     total: lines.length,
     open: lines.filter((l) => isOpen(l.status)).length,
@@ -30,6 +32,9 @@ function summarize(lines: Line[]) {
     avgArrivalMinutes: average(arrival),
     avgResolutionMinutes: average(resolution),
     reopenRate: everResolved.length ? Math.round((issues.filter((l) => l.reopened).length / everResolved.length) * 100) : null,
+    // Citizens' 1-5 rating after a confirmed fix.
+    ratingCount: ratings.length,
+    avgRating: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null,
   };
 }
 
@@ -61,6 +66,7 @@ export function reportRoutes(ctx: Context): Router {
       arrivedAt: row.arrived_at ? new Date(row.arrived_at) : null,
       reopened: row.reopened,
       supportCount: Number(row.support_count),
+      rating: row.feedback?.rating ?? null,
     }));
     return { user, days, since, lines };
   }
@@ -97,7 +103,7 @@ export function reportRoutes(ctx: Context): Router {
         // Quote everything; neutralise spreadsheet formulas from citizen text.
         return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
       };
-      const header = ["Referans", "Tür", "Kategori", "Kurum", "Ekip", "Durum", "Öncelik", "Adres", "Oluşturma (UTC)", "Varış (UTC)", "Çözüm (UTC)", "Varış süresi (dk)", "Çözüm süresi (dk)", "Destek", "Yeniden açıldı"];
+      const header = ["Referans", "Tür", "Kategori", "Kurum", "Ekip", "Durum", "Öncelik", "Adres", "Oluşturma (UTC)", "Varış (UTC)", "Çözüm (UTC)", "Varış süresi (dk)", "Çözüm süresi (dk)", "Destek", "Yeniden açıldı", "Vatandaş puanı (1-5)"];
       const body = lines.map((l) => [
         l.reference,
         l.kind === "improvement" ? "İyileştirme" : "Arıza",
@@ -114,6 +120,7 @@ export function reportRoutes(ctx: Context): Router {
         l.resolvedAt ? minutesBetween(l.createdAt, l.resolvedAt) : "",
         l.supportCount,
         l.reopened ? "Evet" : "Hayır",
+        l.rating ?? "",
       ]);
       const csv = "﻿" + [header, ...body].map((r) => r.map(cell).join(";")).join("\r\n");
       res.setHeader("Content-Type", "text/csv; charset=utf-8");

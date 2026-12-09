@@ -15,6 +15,37 @@ export function PhotoFlag({ check }: { check?: { verdict: string } | null }) {
   return null;
 }
 
+/** Late at its current stage; the reason is in the drawer and the tooltip. */
+export function DelayFlag({ delay }: { delay?: { reason: string } | null }) {
+  if (!delay) return null;
+  return (
+    <span className="pill late" title={delay.reason}>
+      Gecikti
+    </span>
+  );
+}
+
+export function DuplicateFlag({ hint }: { hint?: { reference: string } | null }) {
+  if (!hint) return null;
+  return (
+    <span className="pill wait" title={`${hint.reference} ile aynı sorun olabilir`}>
+      Olası tekrar
+    </span>
+  );
+}
+
+/** A 1-5 rating as filled and empty stars, with the number for screen readers. */
+export function Stars({ rating }: { rating: number }) {
+  return (
+    <span className="stars" aria-label={`5 üzerinden ${rating}`}>
+      <span aria-hidden="true">{"★".repeat(rating)}</span>
+      <span aria-hidden="true" className="off">
+        {"★".repeat(5 - rating)}
+      </span>
+    </span>
+  );
+}
+
 const photoText = { ok: "Fotoğraf sorunla uyumlu", doubtful: "Fotoğrafın sorunla ilgisi belirsiz", unrelated: "Fotoğraf sorunla uyumsuz görünüyor" } as const;
 const fixText = { confirmed: "Aynı yer, sorun giderilmiş görünüyor", unclear: "Karşılaştırma için yeterli değil", mismatch: "Farklı yer ya da sorun sürüyor görünüyor" } as const;
 

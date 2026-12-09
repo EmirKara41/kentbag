@@ -2,6 +2,7 @@ import express, { type Router } from "express";
 import { z } from "zod";
 import {
   categories,
+  delayOf,
   outsideServiceArea,
   referralContacts,
   referralMessage,
@@ -25,12 +26,18 @@ import { loadTeams } from "./agent.ts";
 import type { CurrentUser } from "./access.ts";
 import type { Row } from "./db.ts";
 import { distanceMeters, NEARBY_METERS } from "./nearby.ts";
+import type { DuplicateHint } from "./duplicates.ts";
 
 /** Supporter and merged-request counts, joined onto request rows for staff lists. */
 const WITH_COUNTS = `SELECT r.*,
   (SELECT count(*) FROM request_supporter s WHERE s.request_id = r.id) AS support_count,
-  (SELECT count(*) FROM request m WHERE m.merged_into = r.id) AS merged_count
+  (SELECT count(*) FROM request m WHERE m.merged_into = r.id) AS merged_count,
+  (SELECT d.status FROM request d WHERE d.id::text = r.duplicate_hint->>'id') AS duplicate_status
   FROM request r`;
+
+type Hotspot = { lat: number; lng: number; count: number; category: string; categoryName: string };
+/** Grid cells of about 250 m; enough to see a street or a block, not a single house. */
+const CELL_METERS = 250;
 
 const institutionEnum = z.enum(institutionIds as [InstitutionId, ...InstitutionId[]]);
 
@@ -42,7 +49,14 @@ export function staffRoutes(ctx: Context): Router {
 
   function row(r: CitizenRequest, counts?: Row) {
     const team = r.teamId ? teamById(r.teamId) : null;
+    const hint = (counts?.duplicate_hint ?? null) as DuplicateHint | null;
+    // Suggest a merge only while both requests are still open and nobody has said "keep separate".
+    const duplicateHint =
+      hint && !counts?.duplicate_dismissed && isOpen(r.status) && counts?.duplicate_status && isOpen(counts.duplicate_status) ? hint : null;
     return {
+      delay: delayOf(r, ctx.now()),
+      feedback: (counts?.feedback ?? null) as { rating: number; comment: string; at: string } | null,
+      duplicateHint,
       mergedInto: r.mergedInto,
       supportCount: Number(counts?.support_count ?? 0),
       mergedCount: Number(counts?.merged_count ?? 0),
@@ -251,6 +265,64 @@ export function staffRoutes(ctx: Context): Router {
         .slice(0, 10)
         .map(({ x, distance }) => ({ ...row(rowToRequest(x), x), distanceMeters: Math.round(distance) }));
       res.json({ requests: similar });
+    }),
+  );
+
+  /** "Not the same problem": stop suggesting a merge for this request. */
+  router.post(
+    "/staff/requests/:id/duplicate/dismiss",
+    handle(async (req, res) => {
+      const user = await staff(req);
+      const r = await visible(user, String(req.params.id));
+      await ctx.db.query("UPDATE request SET duplicate_dismissed=true WHERE id=$1", [r.id]);
+      res.json({ request: row(r, (await ctx.db.query(`${WITH_COUNTS} WHERE r.id=$1`, [r.id])).rows[0]) });
+    }),
+  );
+
+  /** Open requests on the map, and where problems pile up over the last days. */
+  router.get(
+    "/staff/map",
+    handle(async (req, res) => {
+      const user = await staff(req);
+      const { days } = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) }).parse(req.query);
+      const params: unknown[] = [new Date(ctx.now().getTime() - days * 86_400_000)];
+      let scope = "";
+      if (user.role === "institution") {
+        params.push(user.institution);
+        scope = `AND r.institution_id=$${params.length}`;
+      }
+      const { rows } = await ctx.db.query(
+        `${WITH_COUNTS} WHERE r.lat IS NOT NULL ${scope}
+           AND (r.status NOT IN ('resolved','cancelled','rejected','merged','referred') OR r.created_at >= $1)
+         ORDER BY r.created_at DESC LIMIT 2000`,
+        params,
+      );
+      const all = rows.map((x) => ({ r: rowToRequest(x), x }));
+      const open = all.filter(({ r }) => isOpen(r.status)).map(({ r, x }) => row(r, x));
+      // Hotspots: everything reported in the period (duplicates merged away are counted once), plus those who joined.
+      const cells = new Map<string, { lat: number; lng: number; count: number; by: Map<string, number> }>();
+      const cellLat = CELL_METERS / 111_000;
+      for (const { r, x } of all) {
+        if (r.createdAt < (params[0] as Date) || ["cancelled", "merged", "referred"].includes(r.status) || !r.point) continue;
+        const cellLng = cellLat / Math.cos((r.point.lat * Math.PI) / 180);
+        const key = `${Math.floor(r.point.lat / cellLat)}:${Math.floor(r.point.lng / cellLng)}`;
+        const weight = 1 + Number(x.support_count ?? 0);
+        const c = cells.get(key) ?? { lat: 0, lng: 0, count: 0, by: new Map<string, number>() };
+        c.lat += r.point.lat * weight;
+        c.lng += r.point.lng * weight;
+        c.count += weight;
+        c.by.set(r.category, (c.by.get(r.category) ?? 0) + weight);
+        cells.set(key, c);
+      }
+      const hotspots: Hotspot[] = [...cells.values()]
+        .filter((c) => c.count >= 2)
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 30)
+        .map((c) => {
+          const top = [...c.by.entries()].sort((a, b) => b[1] - a[1])[0][0] as keyof typeof categories;
+          return { lat: c.lat / c.count, lng: c.lng / c.count, count: c.count, category: top, categoryName: categories[top].name };
+        });
+      res.json({ days, open, hotspots });
     }),
   );
 

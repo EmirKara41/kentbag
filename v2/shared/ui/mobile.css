@@ -81,3 +81,12 @@ button.sticky { position: sticky; bottom: 12px; box-shadow: 0 6px 20px rgba(29, 
 .join { border: 0; background: var(--ink); color: #fff; }
 .following { border: 2px solid var(--signal); background: #fff4cc; color: var(--ink); }
 .idea { justify-self: start; }
+
+/* Confirming a fix and rating it */
+.confirm-fix { padding-top: 12px; border-top: 1px solid #b9dfc8; }
+.rate { display: flex; gap: 6px; }
+.rate button { min-width: 52px; min-height: 52px; padding: 0; border-radius: 12px; font-size: 1.7rem; line-height: 1; color: var(--line); background: var(--surface); border: 2px solid var(--line); }
+.rate button.on { color: var(--signal); border-color: var(--signal); background: #fff8e1; }
+.stars { color: var(--signal); letter-spacing: 1px; white-space: nowrap; }
+.stars .off { color: var(--line); }
+.rated { margin: 0; }

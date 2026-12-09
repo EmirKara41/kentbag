@@ -66,6 +66,12 @@ export type StaffRequest = {
   referral?: { district: string; province: string | null; contacts: { name: string; phone: string; why: string }[] } | null;
   photoCheck?: { verdict: "ok" | "doubtful" | "unrelated"; note: string } | null;
   resolutionCheck?: { verdict: "confirmed" | "unclear" | "mismatch"; note: string } | null;
+  /** Late at its current stage, and why (null when on time). */
+  delay: { minutes: number; reason: string } | null;
+  /** The citizen's rating after the fix. */
+  feedback: { rating: number; comment: string; at: string } | null;
+  /** A likely earlier report of the same problem, suggested for merging. */
+  duplicateHint: { id: string; reference: string; distanceMeters: number; createdAt: string } | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -142,6 +148,8 @@ export type Summary = {
   avgArrivalMinutes: number | null;
   avgResolutionMinutes: number | null;
   reopenRate: number | null;
+  ratingCount: number;
+  avgRating: number | null;
 };
 
 export type Report = {
@@ -150,6 +158,12 @@ export type Report = {
   byInstitution: (Summary & { institution: string; name: string })[];
   byCategory: (Summary & { category: string; name: string; kind: string })[];
   unrouted: number;
+};
+
+export type MapData = {
+  days: number;
+  open: StaffRequest[];
+  hotspots: { lat: number; lng: number; count: number; category: string; categoryName: string }[];
 };
 
 /** Downloads a file from the API with the session token (CSV export). */

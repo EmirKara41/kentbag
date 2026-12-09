@@ -42,6 +42,9 @@ export type CitizenView = {
   othersAffected: boolean;
   canReopen: boolean;
   canCancel: boolean;
+  /** After the fix: the reporter's own rating, and whether they can still give one. */
+  feedback: { rating: number; comment: string; at: string } | null;
+  canRate: boolean;
   referral: { district: string; province: string | null; contacts: { name: string; phone: string; why: string }[] } | null;
 };
 
