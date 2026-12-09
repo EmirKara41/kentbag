@@ -22,10 +22,10 @@ güçlendirmesi, sonra ürünleştirme. Her adımdan sonra kısa bir değerlendi
 
 ## 3. Aracı kurum
 
-- [ ] Büyük arıza modu: kurum bir olay açar ("trafo arızası, tahmini 16:00"); bölgeden gelen talepler otomatik bağlanır, vatandaşa hemen bilgi gider.
-- [ ] Toplu işlem: birkaç talebi tek seferde birleştir, ata, kapat.
-- [ ] Vardiya ve ekip planı: haftalık mesai, otomatik atama bunu kullansın.
-- [ ] Kurumun kendi sistemine düzenli veri aktarımı.
+- [x] Büyük arıza modu: kurum bir olay açar ("trafo arızası, tahmini 16:00"); bölgeden gelen talepler otomatik bağlanır, vatandaşa hemen bilgi gider.
+- [x] Toplu işlem: birkaç talebi tek seferde birleştir, ata, kapat.
+- [x] Vardiya ve ekip planı: haftalık mesai; ekip uygulaması mesai saatinde hatırlatır.
+- [ ] Kurumun kendi sistemine düzenli veri aktarımı (ürünleştirme aşamasında, anahtar yönetimiyle birlikte).
 
 ## 4. Belediye merkezi
 

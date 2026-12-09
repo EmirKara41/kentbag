@@ -5,10 +5,24 @@ import { usePolling, useAgentSettings } from "../components/hooks.ts";
 import { RequestDrawer } from "../components/RequestDrawer.tsx";
 import { DelayFlag, DuplicateFlag, HoldFlag, PhotoFlag, Priority, StatusPill } from "../components/parts.tsx";
 import { NextStep } from "../components/NextStep.tsx";
+import { BulkBar } from "../components/BulkBar.tsx";
+import { ShiftEditor, shiftSummary } from "../components/ShiftEditor.tsx";
 
 const WAITING = ["routed", "returned", "reopened"];
 
-function WaitingCard({ request, onOpen, onDone }: { request: StaffRequest; onOpen: () => void; onDone: () => Promise<void> }) {
+function WaitingCard({
+  request,
+  onOpen,
+  onDone,
+  picked,
+  onPick,
+}: {
+  request: StaffRequest;
+  onOpen: () => void;
+  onDone: () => Promise<void>;
+  picked: boolean;
+  onPick: () => void;
+}) {
   const [suggestion, setSuggestion] = useState<{ teamId: string | null; reason: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -31,10 +45,10 @@ function WaitingCard({ request, onOpen, onDone }: { request: StaffRequest; onOpe
     }
   }
   return (
-    <article className="card">
+    <article className={`card ${picked ? "picked" : ""}`}>
       <div className="spread">
         <strong>
-          {request.categoryName} <Priority value={request.priority} /> <PhotoFlag check={request.photoCheck} /> <DelayFlag delay={request.delay} />{" "}
+          <input type="checkbox" checked={picked} onChange={onPick} aria-label={`${request.reference} seç`} /> {request.categoryName} <Priority value={request.priority} /> <PhotoFlag check={request.photoCheck} /> <DelayFlag delay={request.delay} />{" "}
           <DuplicateFlag hint={request.duplicateHint} />
         </strong>
         <StatusPill status={request.status} label={request.status === "routed" ? "Atama bekliyor" : request.statusLabel} />
@@ -56,6 +70,7 @@ function WaitingCard({ request, onOpen, onDone }: { request: StaffRequest; onOpe
 
 function TeamColumn({ team, onOpen, onChange }: { team: TeamBoard; onOpen: (id: string) => void; onChange: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
+  const [planning, setPlanning] = useState(false);
   async function toggle() {
     setBusy(true);
     try {
@@ -85,9 +100,24 @@ function TeamColumn({ team, onOpen, onChange }: { team: TeamBoard; onOpen: (id: 
           </span>
         </button>
       ))}
-      <button className="link" disabled={busy} onClick={() => void toggle()}>
-        {team.active ? "Ekibi kapat" : "Ekibi aç"}
-      </button>
+      <div className="spread">
+        <button className="link" onClick={() => setPlanning(!planning)}>
+          Mesai planı: {shiftSummary(team.shifts ?? [])}
+        </button>
+        <button className="link" disabled={busy} onClick={() => void toggle()}>
+          {team.active ? "Ekibi kapat" : "Ekibi aç"}
+        </button>
+      </div>
+      {planning && (
+        <ShiftEditor
+          teamId={team.id}
+          shifts={team.shifts ?? []}
+          onSaved={async () => {
+            setPlanning(false);
+            await onChange();
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -100,6 +130,8 @@ export function InstitutionPage({ institution }: { institution: string }) {
   const teams = usePolling(loadTeams);
   const { settings, update } = useAgentSettings();
   const [open, setOpen] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const pick = (id: string) => setPicked((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])));
   const refreshAll = async () => {
     await requests.refresh();
     await teams.refresh();
@@ -143,7 +175,7 @@ export function InstitutionPage({ institution }: { institution: string }) {
           <h2>Atama bekleyen ({waiting.length})</h2>
           {waiting.length === 0 && <p className="muted">Bekleyen iş yok. Yeni işler burada görünür.</p>}
           {waiting.map((r) => (
-            <WaitingCard key={r.id} request={r} onOpen={() => setOpen(r.id)} onDone={refreshAll} />
+            <WaitingCard key={r.id} request={r} onOpen={() => setOpen(r.id)} onDone={refreshAll} picked={picked.has(r.id)} onPick={() => pick(r.id)} />
           ))}
         </section>
         <section className="stack">
@@ -177,6 +209,7 @@ export function InstitutionPage({ institution }: { institution: string }) {
           </div>
         </section>
       </div>
+      <BulkBar selected={(requests.data ?? []).filter((r) => picked.has(r.id))} onDone={refreshAll} onClear={() => setPicked(new Set())} />
       {open && <RequestDrawer id={open} onClose={() => setOpen(null)} nextStep={nextStep} />}
     </main>
   );

@@ -20,3 +20,14 @@ test("the route opens every stop in order, last one as the destination", () => {
 test("ready closing notes are long enough to send as they are", () => {
   for (const notes of Object.values(readyNotes)) for (const n of notes) assert.ok(n.length >= 10, n);
 });
+
+test("the shift plan reminds the crew to start, and says when the planned shift is over", async () => {
+  const { shiftNow } = await import("../src/crew.ts");
+  const monday = (h: number, m = 0) => new Date(2026, 11, 7, h, m); // 7 Dec 2026 is a Monday
+  const plan = [{ weekday: 1, starts: "08:00", ends: "17:00" }];
+  assert.match(shiftNow(plan, false, monday(9)).hint!, /mesai başladı \(08:00\)/);
+  assert.equal(shiftNow(plan, true, monday(9)).hint, null);
+  assert.match(shiftNow(plan, true, monday(17, 30)).hint!, /mesai bitti \(17:00\)/);
+  assert.equal(shiftNow(plan, false, monday(7)).hint, null);
+  assert.equal(shiftNow(plan, false, new Date(2026, 11, 8, 9)).today, null, "no plan on Tuesday");
+});

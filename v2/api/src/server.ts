@@ -19,6 +19,7 @@ import { demoRoutes } from "./demo.ts";
 import { peopleRoutes } from "./people.ts";
 import { announcementRoutes } from "./announcements.ts";
 import { placeRoutes } from "./places.ts";
+import { incidentRoutes } from "./incidents.ts";
 import { reportRoutes } from "./reports.ts";
 import type { PhotoJudge } from "./vision.ts";
 
@@ -121,6 +122,7 @@ export function createServer(options: ServerOptions): { app: Express; ctx: Conte
   app.use("/api", peopleRoutes(ctx));
   app.use("/api", announcementRoutes(ctx));
   app.use("/api", placeRoutes(ctx));
+  app.use("/api", incidentRoutes(ctx));
   app.use("/api", reportRoutes(ctx));
   app.use("/api", demoRoutes(ctx, options.demoPassword));
   app.use("/api", (_req, res) => void res.status(404).json({ error: "Bulunamadı." }));

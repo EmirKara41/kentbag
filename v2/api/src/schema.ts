@@ -198,4 +198,37 @@ ALTER TABLE request ADD COLUMN IF NOT EXISTS hold jsonb;
 ALTER TABLE request_event ADD COLUMN IF NOT EXISTS claimed_at timestamptz;
 `,
   },
+  {
+    name: "009_incidents_shifts",
+    sql: `
+-- A major outage an institution already knows about: one main request, an area, an expected end.
+-- New reports of the same kind inside the area join it instead of becoming separate jobs.
+CREATE TABLE IF NOT EXISTS incident (
+  id uuid PRIMARY KEY,
+  institution_id text NOT NULL,
+  category text NOT NULL,
+  title text NOT NULL,
+  note text NOT NULL DEFAULT '',
+  lat double precision NOT NULL,
+  lng double precision NOT NULL,
+  radius_m integer NOT NULL,
+  expected_end timestamptz NOT NULL,
+  request_id uuid NOT NULL REFERENCES request(id),
+  announcement_id uuid,
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed')),
+  created_by text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  closed_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS incident_open ON incident(status, category);
+-- A team's weekly plan: on which weekdays (0 = Sunday) from when to when, local time.
+CREATE TABLE IF NOT EXISTS team_shift (
+  team_id text NOT NULL REFERENCES team(id),
+  weekday smallint NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+  starts text NOT NULL,
+  ends text NOT NULL,
+  PRIMARY KEY (team_id, weekday)
+);
+`,
+  },
 ];

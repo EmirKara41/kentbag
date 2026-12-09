@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import { clockTime, dateTime, holdReasons, type HoldReason } from "@kentbag/shared";
 import { api } from "../app.ts";
-import { holdChoices, nextAction, readyNotes, remainingChoices, routeUrl, type CrewJob, type Queue } from "../crew.ts";
+import { holdChoices, nextAction, shiftNow, readyNotes, remainingChoices, routeUrl, type CrewJob, type Queue } from "../crew.ts";
 import { enqueue, flush, localStatus, pending, type Pending } from "../outbox.ts";
 import { capturePhoto, currentPosition, isNative, onResume, openInMaps, preparePhoto, type LocalPhoto } from "../../../shared/client/native.ts";
 
@@ -323,6 +323,7 @@ export function QueueScreen({ onSignOut }: { onSignOut: () => void }) {
   const active = jobs.filter((x) => !x.held || x.job.id === focus);
   const held = jobs.filter((x) => x.held && x.job.id !== focus);
   const [current, ...rest] = active;
+  const plan = shiftNow(queue?.shifts ?? [], !!queue?.team.onShift);
 
   return (
     <main className="screen crew">
@@ -350,6 +351,12 @@ export function QueueScreen({ onSignOut }: { onSignOut: () => void }) {
           <div>
             <strong>{queue.team.onShift ? "Mesaideyiz" : "Mesai dışı"}</strong>
             <p className="muted">{queue.team.onShift ? "Yeni işler size atanabilir." : "Size yeni iş atanmaz."}</p>
+            {plan.today && (
+              <p className="muted">
+                Bugünkü plan {plan.today.starts}–{plan.today.ends}
+              </p>
+            )}
+            {plan.hint && <p className="shift-hint">{plan.hint}</p>}
           </div>
           <button className={queue.team.onShift ? "" : "go"} onClick={() => void toggleShift()}>
             {queue.team.onShift ? "Mesaiyi bitir" : "Mesaiye başla"}

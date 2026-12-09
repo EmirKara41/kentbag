@@ -47,6 +47,8 @@ export type CitizenView = {
   canRate: boolean;
   /** Slower than it should be: one honest sentence about why. */
   waitNote: string | null;
+  /** Part of a known major outage. */
+  incident: { title: string; note: string; expectedEnd: string } | null;
   referral: { district: string; province: string | null; contacts: { name: string; phone: string; why: string }[] } | null;
 };
 

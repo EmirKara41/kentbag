@@ -11,6 +11,7 @@ import { citizenView, getEvents, getRequest, insertEvent, photoLinker, rowToRequ
 import { verifyPhotoUrl } from "./photos.ts";
 import { stripMetadata } from "./metadata.ts";
 import { noteDuplicate } from "./duplicates.ts";
+import { incidentInfo, joinIncident } from "./incidents.ts";
 import { distanceMeters, NEARBY_METERS } from "./nearby.ts";
 
 const point = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
@@ -149,6 +150,8 @@ export function citizenRoutes(ctx: Context): Router {
       // After the work is done, the reporter confirms it and rates it once.
       feedback,
       canRate: own && !feedback && shown.status === "resolved",
+      // Part of a known major outage: what it is and when it should end.
+      incident: shown.mergedInto ? await incidentInfo(ctx, shown.mergedInto) : null,
       // Slower than it should be: one honest sentence about why.
       waitNote: waitNote(shown, promised ? new Date(promised) : null, ctx.now(), followed.hold ?? null),
     };
@@ -239,12 +242,19 @@ export function citizenRoutes(ctx: Context): Router {
         const again = await ctx.db.query(`SELECT id FROM request WHERE citizen_id=$1 AND client_request_id=$2`, [user.userId, input.clientRequestId]);
         return void res.status(200).json({ request: await view(again.rows[0].id, user.userId) });
       }
-      // Staff see a merge suggestion when the same problem was reported nearby shortly before.
-      await noteDuplicate(ctx.db, created).catch((e) => console.error("Duplicate check failed", e));
-      try {
-        await ctx.agent.processRequest(created.id);
-      } catch (error) {
-        console.error("Agent failed; sweep will retry", error);
+      // Inside a known major outage: join it at once, no second crew. Otherwise the usual way.
+      const joined = await joinIncident(ctx, created).catch((e) => {
+        console.error("Incident check failed", e);
+        return false;
+      });
+      if (!joined) {
+        // Staff see a merge suggestion when the same problem was reported nearby shortly before.
+        await noteDuplicate(ctx.db, created).catch((e) => console.error("Duplicate check failed", e));
+        try {
+          await ctx.agent.processRequest(created.id);
+        } catch (error) {
+          console.error("Agent failed; sweep will retry", error);
+        }
       }
       res.status(201).json({ request: await view(created.id, user.userId) });
     }),

@@ -143,6 +143,15 @@ export function RequestDetail({ id, onBack }: { id: string; onBack: () => void }
               {r.kind === "improvement" && <span className="tag">Öneri</span>}
             </h1>
             <p className={`eta big-eta ${isLive(r.status) ? "live" : ""}`}>{etaLine(r.status, r.etaArrival, r.etaFinish, r.queuePosition, r.kind)}</p>
+            {r.incident && (
+              <section className="panel stack outage" role="status">
+                <strong>Bu bölgede bilinen bir arıza var: {r.incident.title}</strong>
+                {r.incident.note && <span>{r.incident.note}</span>}
+                <span>
+                  Ekipler çalışıyor; tahmini bitiş <b>{dateTime(r.incident.expectedEnd)}</b>. Bildirimin bu işe bağlandı, gelişmeleri buradan izleyebilirsin.
+                </span>
+              </section>
+            )}
             {r.waitNote && (
               <p className="wait-note" role="status">
                 {r.waitNote}

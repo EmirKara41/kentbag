@@ -51,8 +51,12 @@ export function crewRoutes(ctx: Context): Router {
             comments: rated.filter((f) => f.comment && f.rating >= 4).slice(0, 3).map((f) => f.comment),
           }
         : null;
+      const shifts = (await ctx.db.query("SELECT weekday, starts, ends FROM team_shift WHERE team_id=$1 ORDER BY weekday", [user.teamId])).rows.map(
+        (s) => ({ weekday: Number(s.weekday), starts: s.starts as string, ends: s.ends as string }),
+      );
       res.json({
         thanks,
+        shifts,
         team: {
           id: team.id,
           name: team.name,

@@ -96,6 +96,7 @@ export type TeamBoard = {
   onShift: boolean;
   active: boolean;
   locatedAt: string | null;
+  shifts: { weekday: number; starts: string; ends: string }[];
   jobs: StaffRequest[];
 };
 

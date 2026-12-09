@@ -170,6 +170,22 @@ export async function saveTransition(
   return change.after;
 }
 
+/** Joins request `id` into `target` (same problem). Its followers and earlier merges move to the target. */
+export function mergeInto(ctx: { db: Db; hooks: ChangeHook[]; now: () => Date }, id: string, target: CitizenRequest, actor: Actor) {
+  return saveTransition(ctx, id, { type: "merge", into: target.id, reference: target.reference }, actor, {
+    inside: async (q) => {
+      await q.query(`UPDATE request SET merged_into=$2 WHERE merged_into=$1`, [id, target.id]);
+      await q.query(
+        `INSERT INTO request_supporter (request_id, user_id, created_at)
+         SELECT $2, user_id, created_at FROM request_supporter WHERE request_id=$1 AND user_id <> $3
+         ON CONFLICT DO NOTHING`,
+        [id, target.id, target.citizenId],
+      );
+      await q.query(`DELETE FROM request_supporter WHERE request_id=$1`, [id]);
+    },
+  });
+}
+
 export function citizenView(
   r: CitizenRequest,
   events: RequestEvent[],

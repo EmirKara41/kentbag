@@ -5,6 +5,7 @@ import { usePolling, useAgentSettings } from "../components/hooks.ts";
 import { RequestDrawer } from "../components/RequestDrawer.tsx";
 import { DelayFlag, DuplicateFlag, HoldFlag, PhotoFlag, Priority, StatusPill } from "../components/parts.tsx";
 import { NextStep } from "../components/NextStep.tsx";
+import { BulkBar } from "../components/BulkBar.tsx";
 
 const filters: { key: string; label: string; match: (r: StaffRequest) => boolean; alert?: boolean }[] = [
   { key: "late", label: "Geciken", match: (r) => !!r.delay, alert: true },
@@ -24,6 +25,8 @@ export function CenterPage() {
   const [filter, setFilter] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const toggle = (id: string) => setPicked((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])));
 
   const rows = useMemo(() => {
     const f = filters.find((x) => x.key === filter);
@@ -92,7 +95,9 @@ export function CenterPage() {
       {error && <p className="error">{error}</p>}
       <div className="list">
         {rows.map((r) => (
-          <button key={r.id} className="list-row" onClick={() => setOpen(r.id)}>
+          <div key={r.id} className={`pick-row ${picked.has(r.id) ? "picked" : ""}`}>
+          <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)} aria-label={`${r.reference} seç`} />
+          <button className="list-row" onClick={() => setOpen(r.id)}>
             <span className="stack tight">
               <strong>
                 {r.categoryName} {r.kind === "improvement" ? <span className="kind-tag">Öneri</span> : <Priority value={r.priority} />}
@@ -110,10 +115,12 @@ export function CenterPage() {
             </span>
             <StatusPill status={r.status} label={r.statusLabel} />
           </button>
+          </div>
         ))}
         {!data && !error && <p className="empty">Talepler yükleniyor…</p>}
         {data && !rows.length && <p className="empty">Bu görünümde talep yok.</p>}
       </div>
+      <BulkBar selected={(data ?? []).filter((r) => picked.has(r.id))} onDone={refresh} onClear={() => setPicked(new Set())} />
       {open && <RequestDrawer id={open} onClose={() => setOpen(null)} nextStep={nextStep} />}
     </main>
   );

@@ -45,7 +45,7 @@ function PlannedOutage({ point, category }: { point: { lat: number; lng: number 
   if (!outages.length) return null;
   return (
     <section className="panel stack outage" role="status">
-      <strong>Bu bölgede planlı bir çalışma var</strong>
+      <strong>Bu bölgede bilinen bir çalışma ya da arıza var</strong>
       {outages.map((o) => (
         <div key={o.id} className="stack tight">
           <span>

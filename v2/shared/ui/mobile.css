@@ -123,3 +123,4 @@ button.sticky { position: sticky; bottom: 12px; box-shadow: 0 6px 20px rgba(29, 
 .stop-pin span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--signal); color: var(--ink); border: 3px solid var(--ink); font-weight: 700; font-size: 0.9rem; box-sizing: border-box; }
 .thanks { display: grid; gap: 6px; }
 .thanks q { font-style: italic; color: var(--ink-soft); }
+.shift-hint { margin: 4px 0 0; font-weight: 700; color: var(--signal); }

@@ -35,6 +35,8 @@ export type CrewJob = {
 export type Queue = {
   team: { id: string; name: string; institution: string; institutionName: string; onShift: boolean; active: boolean };
   jobs: CrewJob[];
+  /** The team's weekly plan (weekday 0 = Sunday, local times). */
+  shifts: { weekday: number; starts: string; ends: string }[];
   /** How citizens rated this team's work in the last 30 days. */
   thanks: { count: number; average: number; comments: string[] } | null;
 };
@@ -47,6 +49,16 @@ export const readyNotes: Record<string, string[]> = {
   road: ["Çukur yamandı, yol trafiğe açık.", "Asfalt onarıldı, yol güvenli.", "Kapak değiştirildi, yol güvenli."],
   ice: ["Tuzlama yapıldı, yol açık.", "Kar ve buz temizlendi.", "Kaldırım kumlandı, kayma riski giderildi."],
 };
+
+/** Today's planned shift and whether it says the team should be on or off duty now. */
+export function shiftNow(shifts: Queue["shifts"], onShift: boolean, now = new Date()) {
+  const today = shifts.find((s) => s.weekday === now.getDay());
+  if (!today) return { today: null, hint: null };
+  const hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const within = hm >= today.starts && hm < today.ends;
+  const hint = within && !onShift ? `Planlı mesai başladı (${today.starts}).` : !within && onShift && hm >= today.ends ? `Planlı mesai bitti (${today.ends}).` : null;
+  return { today, hint };
+}
 
 /** Quick choices for when to continue a paused job, in local time. */
 export function holdChoices(now = new Date()) {

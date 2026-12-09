@@ -15,6 +15,7 @@ import {
   queueEta,
   statusLabel,
   teamById,
+  type Action,
   type Actor,
   type CitizenRequest,
   type InstitutionId,
@@ -22,7 +23,7 @@ import {
 import type { Context } from "./server.ts";
 import { handle } from "./server.ts";
 import { HttpError } from "./errors.ts";
-import { getEvents, getRequest, photoLinker, placeInQueue, rowToRequest, saveTransition } from "./requests.ts";
+import { getEvents, getRequest, mergeInto, photoLinker, placeInQueue, rowToRequest, saveTransition } from "./requests.ts";
 import { agentSettings, setAgent } from "./settings.ts";
 import { loadTeams } from "./agent.ts";
 import type { CurrentUser } from "./access.ts";
@@ -49,6 +50,11 @@ export function staffRoutes(ctx: Context): Router {
   const link = photoLinker(ctx.config);
   const staff = (req: express.Request) => ctx.access.requireRole(req, "center", "institution");
   const actor = (u: CurrentUser): Actor => ({ role: u.role, userId: u.userId, institution: u.institution });
+
+  async function shiftsOf(teamId: string) {
+    const { rows } = await ctx.db.query("SELECT weekday, starts, ends FROM team_shift WHERE team_id=$1 ORDER BY weekday", [teamId]);
+    return rows.map((s) => ({ weekday: Number(s.weekday), starts: s.starts as string, ends: s.ends as string }));
+  }
 
   function row(r: CitizenRequest, counts?: Row, viewer?: CurrentUser) {
     const team = r.teamId ? teamById(r.teamId) : null;
@@ -344,19 +350,7 @@ export function staffRoutes(ctx: Context): Router {
       if (target.id === r.id) throw new HttpError(409, "Talep kendisiyle birleştirilemez.");
       if (target.category !== r.category) throw new HttpError(409, "Yalnız aynı kategorideki talepler birleştirilebilir.");
       if (!isOpen(target.status)) throw new HttpError(409, "Birleştirilecek talep açık olmalı.");
-      const after = await saveTransition(ctx, r.id, { type: "merge", into: target.id, reference: target.reference }, actor(user), {
-        inside: async (q) => {
-          // Anything that followed or was merged into this request now follows the target.
-          await q.query(`UPDATE request SET merged_into=$2 WHERE merged_into=$1`, [r.id, target.id]);
-          await q.query(
-            `INSERT INTO request_supporter (request_id, user_id, created_at)
-             SELECT $2, user_id, created_at FROM request_supporter WHERE request_id=$1 AND user_id <> $3
-             ON CONFLICT DO NOTHING`,
-            [r.id, target.id, target.citizenId],
-          );
-          await q.query(`DELETE FROM request_supporter WHERE request_id=$1`, [r.id]);
-        },
-      });
+      const after = await mergeInto(ctx, r.id, target, actor(user));
       res.json({ request: row(after) });
     }),
   );
@@ -393,11 +387,92 @@ export function staffRoutes(ctx: Context): Router {
             onShift: team.onShift,
             active: team.active,
             locatedAt: team.pointAt,
+            shifts: await shiftsOf(team.id),
             jobs,
           });
         }
       }
       res.json({ teams: out });
+    }),
+  );
+
+  /** A team's weekly plan; the crew app reminds them when a planned shift starts. */
+  router.put(
+    "/staff/teams/:id/shifts",
+    handle(async (req, res) => {
+      const user = await staff(req);
+      const team = teamById(String(req.params.id));
+      if (!team) throw new HttpError(404, "Ekip bulunamadı.");
+      if (user.role === "institution" && team.institution !== user.institution) throw new HttpError(403, "Bu ekip kurumunuza ait değil.");
+      const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+      const { shifts } = z
+        .object({ shifts: z.array(z.object({ weekday: z.number().int().min(0).max(6), starts: clock, ends: clock })).max(7) })
+        .parse(req.body);
+      if (new Set(shifts.map((s) => s.weekday)).size !== shifts.length) throw new HttpError(400, "Her gün için tek bir mesai girilebilir.");
+      if (shifts.some((s) => s.starts >= s.ends)) throw new HttpError(400, "Mesai bitişi başlangıçtan sonra olmalı.");
+      await ctx.db.tx(async (q) => {
+        await q.query("DELETE FROM team_shift WHERE team_id=$1", [team.id]);
+        for (const s of shifts)
+          await q.query("INSERT INTO team_shift (team_id, weekday, starts, ends) VALUES ($1,$2,$3,$4)", [team.id, s.weekday, s.starts, s.ends]);
+      });
+      res.json({ shifts: await shiftsOf(team.id) });
+    }),
+  );
+
+  /** Several requests at once: give them to one team, join them into the oldest, or cancel them. */
+  router.post(
+    "/staff/requests/bulk",
+    handle(async (req, res) => {
+      const user = await staff(req);
+      const input = z
+        .object({
+          ids: z.array(z.uuid()).min(1).max(50),
+          action: z.enum(["assign", "merge", "cancel"]),
+          teamId: z.string().max(40).optional(),
+          reason: z.string().optional(),
+        })
+        .parse(req.body);
+      const ids = [...new Set(input.ids)];
+      const results: { id: string; reference?: string; ok: boolean; error?: string }[] = [];
+      const fail = (id: string, e: unknown, reference?: string) =>
+        results.push({ id, reference, ok: false, error: e instanceof Error ? e.message : "İşlem yapılamadı." });
+      const requests: CitizenRequest[] = [];
+      for (const id of ids) {
+        try {
+          requests.push(await visible(user, id));
+        } catch (e) {
+          fail(id, e);
+        }
+      }
+      if (input.action === "merge") {
+        const open = requests.filter((r) => isOpen(r.status)).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+        const target = open[0];
+        if (!target || open.length < 2) throw new HttpError(400, "Birleştirmek için en az iki açık talep seçin.");
+        results.push({ id: target.id, reference: target.reference, ok: true });
+        for (const r of requests.filter((x) => x.id !== target.id)) {
+          if (r.category !== target.category) {
+            fail(r.id, new Error("Yalnız aynı kategorideki talepler birleştirilebilir."), r.reference);
+            continue;
+          }
+          await mergeInto(ctx, r.id, target, actor(user)).then(
+            () => results.push({ id: r.id, reference: r.reference, ok: true }),
+            (e) => fail(r.id, e, r.reference),
+          );
+        }
+      } else {
+        if (input.action === "assign" && !input.teamId) throw new HttpError(400, "Bir ekip seçin.");
+        for (const r of requests) {
+          const action: Action =
+            input.action === "assign"
+              ? { type: "assign", teamId: input.teamId!, reason: "Toplu olarak atandı." }
+              : { type: "cancel", reason: input.reason ?? "" };
+          await saveTransition(ctx, r.id, action, actor(user)).then(
+            () => results.push({ id: r.id, reference: r.reference, ok: true }),
+            (e) => fail(r.id, e, r.reference),
+          );
+        }
+      }
+      res.json({ results, done: results.filter((r) => r.ok).length });
     }),
   );
 
