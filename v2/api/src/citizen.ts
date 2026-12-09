@@ -29,6 +29,8 @@ const nearbyQuery = z.object({
   lng: z.coerce.number().min(-180).max(180),
   category: categoryEnum,
 });
+// The home screen lists every open problem around the citizen, whatever the category.
+const nearbyAnyQuery = nearbyQuery.extend({ category: categoryEnum.optional() });
 
 const referenceFor = (id: string) => "KB-" + id.replace(/-/g, "").slice(0, 6).toUpperCase();
 
@@ -265,16 +267,16 @@ export function citizenRoutes(ctx: Context): Router {
       const user = await ctx.access.requireUser(req);
       if (user.role !== "citizen") throw new HttpError(403, "Bu işlem vatandaşlar içindir.");
       throttleLocation(user.userId);
-      const { lat, lng, category } = nearbyQuery.parse(req.query);
+      const { lat, lng, category } = nearbyAnyQuery.parse(req.query);
       const dLat = NEARBY_METERS / 111_000;
       const dLng = dLat / Math.cos((lat * Math.PI) / 180);
       const { rows } = await ctx.db.query(
         `SELECT r.*, ${LINKED} AS open_id
-         FROM request r WHERE r.category=$1 AND r.citizen_id<>$2
+         FROM request r WHERE ($1::text IS NULL OR r.category=$1) AND r.citizen_id<>$2
            AND r.status NOT IN ('resolved','cancelled','rejected','merged','referred')
            AND r.lat BETWEEN $3 AND $4 AND r.lng BETWEEN $5 AND $6
          ORDER BY r.created_at DESC LIMIT 50`,
-        [category, user.userId, lat - dLat, lat + dLat, lng - dLng, lng + dLng],
+        [category ?? null, user.userId, lat - dLat, lat + dLat, lng - dLng, lng + dLng],
       );
       const here = { lat, lng };
       const nearby = rows
@@ -284,7 +286,7 @@ export function citizenRoutes(ctx: Context): Router {
         })
         .filter((x) => x.distance <= NEARBY_METERS)
         .sort((a, b) => a.distance - b.distance)
-        .slice(0, 5);
+        .slice(0, category ? 5 : 8);
       res.json({
         requests: nearby.map(({ r, openId, distance }) => {
           const v = citizenView({ ...r, description: "", photoIds: [] }, [], link);
@@ -292,6 +294,7 @@ export function citizenRoutes(ctx: Context): Router {
             id: v.id,
             reference: v.reference,
             kind: v.kind,
+            category: v.category,
             categoryName: v.categoryName,
             status: v.status,
             statusLabel: v.statusLabel,

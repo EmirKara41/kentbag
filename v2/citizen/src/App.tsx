@@ -2,12 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import { api, session, signedOut } from "./app.ts";
 import { Login } from "./screens/Login.tsx";
 import { Home } from "./screens/Home.tsx";
+import type { ReportStart } from "./report.ts";
 import { Report } from "./screens/Report.tsx";
 import { RequestDetail } from "./screens/RequestDetail.tsx";
 import { Settings } from "./screens/Settings.tsx";
 import { enablePush } from "../../shared/client/native.ts";
 
-type View = { name: "home" } | { name: "report" } | { name: "detail"; id: string } | { name: "settings" };
+type View = { name: "home" } | { name: "report"; start?: ReportStart } | { name: "detail"; id: string } | { name: "settings" };
 
 export function App() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
@@ -45,9 +46,9 @@ export function App() {
   return (
     <div className="app">
       {view.name === "home" && (
-        <Home onReport={() => setView({ name: "report" })} onOpen={(id) => setView({ name: "detail", id })} onSettings={() => setView({ name: "settings" })} />
+        <Home onReport={(start) => setView({ name: "report", start })} onOpen={(id) => setView({ name: "detail", id })} onSettings={() => setView({ name: "settings" })} />
       )}
-      {view.name === "report" && <Report onCancel={() => setView({ name: "home" })} onSent={(id) => setView({ name: "detail", id })} />}
+      {view.name === "report" && <Report start={view.start} onCancel={() => setView({ name: "home" })} onSent={(id) => setView({ name: "detail", id })} />}
       {view.name === "detail" && <RequestDetail id={view.id} onBack={() => setView({ name: "home" })} />}
       {view.name === "settings" && (
         <Settings

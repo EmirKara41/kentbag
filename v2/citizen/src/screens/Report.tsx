@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import { categories, oltuCenter, type CategoryId, type RequestKind } from "@kentbag/shared";
 import { api, type CitizenView, type NearbyProblem } from "../app.ts";
-import { createDraftStore, validateReport, type ReportDraft } from "../report.ts";
+import { createDraftStore, validateReport, type ReportDraft, type ReportStart } from "../report.ts";
 import { ContactList, type Contact } from "../../../shared/client/Referral.tsx";
 import { capturePhoto, currentPosition, isNative, preparePhoto, type LocalPhoto } from "../../../shared/client/native.ts";
 
@@ -104,13 +104,21 @@ function PickMap({ point, onPick }: { point: { lat: number; lng: number } | null
   return <div className="map" ref={ref} />;
 }
 
-export function Report({ onCancel, onSent }: { onCancel: () => void; onSent: (id: string) => void }) {
-  const [draft, setDraft] = useState<ReportDraft>(() => drafts.load());
+export function Report({ start, onCancel, onSent }: { start?: ReportStart; onCancel: () => void; onSent: (id: string) => void }) {
+  const [draft, setDraft] = useState<ReportDraft>(() => {
+    const d = drafts.load();
+    // Opened from a category on the home screen, or as an improvement: start there.
+    const category = start?.category ?? (start?.kind && d.category && categories[d.category].kind !== start.kind ? null : d.category);
+    if (category === d.category) return d;
+    const next = { ...d, category };
+    drafts.save(next);
+    return next;
+  });
   const [photos, setPhotos] = useState<LocalPhoto[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [locating, setLocating] = useState(false);
-  const [kind, setKind] = useState<RequestKind>(() => (draft.category ? categories[draft.category].kind : "issue"));
+  const [kind, setKind] = useState<RequestKind>(() => (draft.category ? categories[draft.category].kind : (start?.kind ?? "issue")));
   const improvement = kind === "improvement";
   const update = (patch: Partial<ReportDraft>) =>
     setDraft((d) => {

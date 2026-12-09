@@ -1,6 +1,6 @@
 import { createApi } from "../../shared/client/api.ts";
 import { sessionStore } from "../../shared/client/native.ts";
-import type { RequestKind, RequestStatus } from "@kentbag/shared";
+import type { CategoryId, RequestKind, RequestStatus } from "@kentbag/shared";
 
 export const session = sessionStore("kb.citizen.session");
 export const signedOut = new EventTarget();
@@ -59,6 +59,7 @@ export type NearbyProblem = {
   id: string;
   reference: string;
   kind: RequestKind;
+  category: CategoryId;
   categoryName: string;
   status: RequestStatus;
   statusLabel: string;

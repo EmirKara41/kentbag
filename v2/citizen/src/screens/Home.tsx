@@ -1,8 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
-import { isLive, isOpen } from "@kentbag/shared";
-import { api, type Announcement, type CitizenView } from "../app.ts";
+import { categories, isLive, isOpen, type CategoryId } from "@kentbag/shared";
+import { api, type Announcement, type CitizenView, type NearbyProblem } from "../app.ts";
 import { etaLine } from "../../../shared/client/RouteStrip.tsx";
-import { onResume } from "../../../shared/client/native.ts";
+import { currentPosition, onResume } from "../../../shared/client/native.ts";
+import type { ReportStart } from "../report.ts";
+
+
+
+const quick = (Object.keys(categories) as CategoryId[]).filter((id) => categories[id].kind === "issue");
+const AROUND_KEY = "kb.around";
+const remembered = () => {
+  try {
+    return localStorage.getItem(AROUND_KEY) === "on";
+  } catch {
+    return false;
+  }
+};
 
 function Card({ r, onOpen }: { r: CitizenView; onOpen: (id: string) => void }) {
   const open = isOpen(r.status);
@@ -25,7 +38,101 @@ function Card({ r, onOpen }: { r: CitizenView; onOpen: (id: string) => void }) {
   );
 }
 
-export function Home({ onReport, onOpen, onSettings }: { onReport: () => void; onOpen: (id: string) => void; onSettings: () => void }) {
+/** Open problems other people reported around the citizen; joining one is one tap. */
+function AroundMe({ onOpen, onJoined }: { onOpen: (id: string) => void; onJoined: () => void }) {
+  const [state, setState] = useState<"idle" | "locating" | "ready">("idle");
+  const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null);
+  const [items, setItems] = useState<NearbyProblem[]>([]);
+  const [joining, setJoining] = useState<string | null>(null);
+  const [error, setError] = useState("");
+
+  const look = useCallback(async () => {
+    setState("locating");
+    setError("");
+    try {
+      const here = await currentPosition();
+      setPoint(here);
+      const q = new URLSearchParams({ lat: String(here.lat), lng: String(here.lng) });
+      setItems((await api.call<{ requests: NearbyProblem[] }>(`/api/requests/nearby?${q}`)).requests);
+      try {
+        localStorage.setItem(AROUND_KEY, "on");
+      } catch {
+        /* remembering is a convenience */
+      }
+      setState("ready");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Yakındaki sorunlar yüklenemedi.");
+      setState("idle");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (remembered()) void look();
+  }, [look]);
+
+  async function join(n: NearbyProblem) {
+    if (!point) return;
+    setJoining(n.id);
+    setError("");
+    try {
+      const { request } = await api.call<{ request: CitizenView }>(`/api/requests/${n.id}/support`, { body: { point } });
+      setItems((list) => list.map((x) => (x.id === n.id ? { ...x, supporting: true, openId: request.id } : x)));
+      onJoined();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Katılınamadı.");
+    } finally {
+      setJoining(null);
+    }
+  }
+
+  return (
+    <section className="around" aria-labelledby="around-title">
+      <div className="spread">
+        <h2 id="around-title">Çevrende bildirilen sorunlar</h2>
+        {state === "ready" && (
+          <button className="link" onClick={() => void look()}>
+            Yenile
+          </button>
+        )}
+      </div>
+      {state !== "ready" && (
+        <div className="around-start">
+          <p>Komşunun bildirdiği bir sorundan sen de etkileniyorsan yeniden bildirmen gerekmez: katıl, ilerlemeyi birlikte izleyin.</p>
+          <button className="primary" disabled={state === "locating"} onClick={() => void look()}>
+            {state === "locating" ? "Konumun alınıyor…" : "Konumumu kullan"}
+          </button>
+        </div>
+      )}
+      {state === "ready" && !items.length && <p className="muted">1,5 km içinde açık bir sorun yok.</p>}
+      {state === "ready" && items.length > 0 && (
+        <ol className="around-list">
+          {items.map((n) => (
+            <li key={n.id}>
+              <div className="around-text">
+                <span>
+                  <strong>{n.categoryName}</strong> <span className="num">{n.distanceMeters} m</span>
+                </span>
+                <span className="muted">{n.statusLabel}</span>
+              </div>
+              {n.supporting ? (
+                <button className="following" onClick={() => onOpen(n.openId ?? n.id)}>
+                  Takip ediyorsun
+                </button>
+              ) : (
+                <button className="join" disabled={joining !== null} onClick={() => void join(n)}>
+                  {joining === n.id ? "Katılınıyor…" : n.kind === "improvement" ? "Ben de destekliyorum" : "Ben de etkileniyorum"}
+                </button>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      {error && <p className="error">{error}</p>}
+    </section>
+  );
+}
+
+export function Home({ onReport, onOpen, onSettings }: { onReport: (start?: ReportStart) => void; onOpen: (id: string) => void; onSettings: () => void }) {
   const [requests, setRequests] = useState<CitizenView[] | null>(null);
   const [notices, setNotices] = useState<Announcement[]>([]);
   const [error, setError] = useState("");
@@ -57,7 +164,7 @@ export function Home({ onReport, onOpen, onSettings }: { onReport: () => void; o
   const past = (requests ?? []).filter((r) => !isOpen(r.status));
 
   return (
-    <main className="screen">
+    <main className="screen home">
       <header className="spread">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true" />
@@ -67,12 +174,28 @@ export function Home({ onReport, onOpen, onSettings }: { onReport: () => void; o
           Ayarlar
         </button>
       </header>
+
+      <section className="signal-panel" aria-labelledby="report-title">
+        <h1 id="report-title">Ne gördün?</h1>
+        <p>Fotoğrafını çek, yerini işaretle. Ekip yola çıkınca buradan görürsün.</p>
+        <div className="quick" role="group" aria-label="Sorunun türü">
+          {quick.map((id) => (
+            <button key={id} onClick={() => onReport({ category: id })}>
+              {categories[id].name}
+            </button>
+          ))}
+        </div>
+        <button className="report-go" onClick={() => onReport()}>
+          Sorun bildir
+        </button>
+      </section>
+
       {notices.length > 0 && (
         <section className="stack" aria-label="Duyurular">
           {notices.map((n) => (
             <article key={n.id} className="notice">
               <span className="muted">
-                {n.from} · {n.neighborhood ? `${n.neighborhood} Mah.` : "Tüm Oltu"}
+                {n.from} · {n.neighborhood ? `${n.neighborhood} Mah.` : "Tüm ilçe"}
               </span>
               <strong>{n.title}</strong>
               <span>{n.body}</span>
@@ -80,19 +203,20 @@ export function Home({ onReport, onOpen, onSettings }: { onReport: () => void; o
           ))}
         </section>
       )}
-      <button className="report-button" onClick={onReport}>
-        Sorun bildir
-        <small>Arıza bildir ya da mahallen için öneri gönder</small>
-      </button>
+
       {error && <p className="error">{error}</p>}
-      <section className="stack">
-        <h2>Taleplerim</h2>
-        {requests === null && <p className="muted">Yükleniyor…</p>}
-        {requests && !active.length && <p className="muted">Açık talebin yok. Bir sorun görürsen yukarıdan bildir.</p>}
-        {active.map((r) => (
-          <Card key={r.id} r={r} onOpen={onOpen} />
-        ))}
-      </section>
+      {requests === null && <p className="muted">Taleplerin yükleniyor…</p>}
+      {active.length > 0 && (
+        <section className="stack">
+          <h2>Taleplerim</h2>
+          {active.map((r) => (
+            <Card key={r.id} r={r} onOpen={onOpen} />
+          ))}
+        </section>
+      )}
+
+      <AroundMe onOpen={onOpen} onJoined={() => void load()} />
+
       {past.length > 0 && (
         <section className="stack">
           <h2>Geçmiş</h2>
@@ -101,6 +225,10 @@ export function Home({ onReport, onOpen, onSettings }: { onReport: () => void; o
           ))}
         </section>
       )}
+
+      <button className="link idea" onClick={() => onReport({ kind: "improvement" })}>
+        Mahallen için bir iyileştirme önermek ister misin?
+      </button>
     </main>
   );
 }

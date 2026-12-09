@@ -131,3 +131,28 @@ test("problems outside the service area are not offered to join", async () => {
   const similar = (await request(api.app).get(`/api/staff/requests/${(await report(third, { lat: 40.2702, lng: 41.9802 }, "Köy yolu")).id}/similar`).set(await api.login("demo-merkez@kentbag.app")).expect(200)).body.requests;
   assert.ok(!similar.some((s: { id: string }) => s.id === r.id));
 });
+
+test("the home screen lists every open problem around the citizen, whatever the category, and joins from there", async () => {
+  const here = { lat: 40.5701, lng: 41.9801 };
+  const send = (who: Headers, category: string, point: { lat: number; lng: number }) =>
+    request(api.app)
+      .post("/api/requests")
+      .set(who)
+      .send({ clientRequestId: crypto.randomUUID(), category, description: "Bizim sokakta bir sorun var, bakılsın.", address: "Sokak", point, photoIds: [] })
+      .expect(201)
+      .then((r) => r.body.request);
+  const water = await send(owner, "water", { lat: 40.5703, lng: 41.9803 });
+  const road = await send(owner, "road", { lat: 40.5699, lng: 41.9799 });
+  const mineToo = await send(neighbour, "waste", here);
+  const list = (await request(api.app).get("/api/requests/nearby").query(here).set(neighbour).expect(200)).body.requests;
+  const ids = list.map((n: { id: string }) => n.id);
+  assert.ok(ids.includes(water.id) && ids.includes(road.id), "both categories are listed");
+  assert.ok(!ids.includes(mineToo.id), "own reports are not offered");
+  const item = list.find((n: { id: string }) => n.id === water.id);
+  assert.equal(item.category, "water");
+  assert.ok(!("address" in item) && !("description" in item));
+  const joined = (await join(neighbour, water.id, here).expect(200)).body.request;
+  assert.equal(joined.relation, "following");
+  const after = (await request(api.app).get("/api/requests/nearby").query(here).set(neighbour).expect(200)).body.requests;
+  assert.equal(after.find((n: { id: string }) => n.id === water.id).supporting, true);
+});

@@ -1,4 +1,7 @@
-import type { CategoryId, Point } from "@kentbag/shared";
+import type { CategoryId, Point, RequestKind } from "@kentbag/shared";
+
+/** Where a new report starts: a category picked on the home screen, or the improvement form. */
+export type ReportStart = { category?: CategoryId; kind?: RequestKind };
 
 export type ReportDraft = {
   clientRequestId: string;

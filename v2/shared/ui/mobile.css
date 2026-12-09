@@ -54,3 +54,30 @@ button.sticky { position: sticky; bottom: 12px; box-shadow: 0 6px 20px rgba(29, 
 .contacts li { display: grid; gap: 2px; }
 .call { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--radius-s); background: var(--ink); color: #fff; text-decoration: none; min-height: 48px; }
 .call .num { font-size: 1.2rem; font-weight: 700; color: var(--signal); }
+
+/* Home: the yellow signal panel is the one loud element; everything else stays quiet. */
+.home { gap: 24px; padding-bottom: 32px; }
+.signal-panel { display: grid; gap: 14px; padding: 24px 20px 20px; border-radius: 20px; background: var(--signal); color: var(--ink); }
+.signal-panel h1 { font-size: 2.4rem; line-height: 1.05; }
+.signal-panel p { margin: 0; font-size: 1.05rem; color: #2e2400; }
+.quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.quick button { min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 2px solid var(--ink); background: rgba(255, 255, 255, 0.6); color: var(--ink); font-weight: 700; }
+.report-go { min-height: 60px; border: 0; border-radius: 14px; background: var(--ink); color: #fff; font-size: 1.25rem; font-weight: 700; }
+.signal-panel button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+/* Around me: drawn like the route strip, stops on a line. */
+.around { display: grid; gap: 12px; }
+.around-start { display: grid; gap: 12px; padding: 16px; border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--line); }
+.around-start p { margin: 0; }
+.around-list { position: relative; display: grid; margin: 0; padding: 0 0 0 26px; list-style: none; }
+.around-list::before { content: ""; position: absolute; left: 9px; top: 22px; bottom: 22px; width: 4px; border-radius: 2px; background: var(--line); }
+.around-list li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.around-list li:last-child { border-bottom: 0; }
+.around-list li::before { content: ""; position: absolute; left: -26px; top: 50%; width: 22px; height: 22px; margin-top: -11px; border-radius: 50%; background: var(--surface); border: 5px solid var(--ink); box-sizing: border-box; }
+.around-text { display: grid; gap: 2px; }
+.join, .following { min-height: 44px; padding: 8px 12px; border-radius: 10px; font-weight: 700; font-size: 0.95rem; }
+.around-text { font-size: 0.98rem; line-height: 1.35; }
+.around-text .num { color: var(--ink-soft); font-weight: 400; }
+.join { border: 0; background: var(--ink); color: #fff; }
+.following { border: 2px solid var(--signal); background: #fff4cc; color: var(--ink); }
+.idea { justify-self: start; }
