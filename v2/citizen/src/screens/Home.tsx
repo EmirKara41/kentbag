@@ -196,6 +196,84 @@ function AroundMe({ places, onOpen, onJoined }: { places: SavedPlace[]; onOpen: 
   );
 }
 
+const SURVEY_SKIP = "kb.survey.skipped";
+
+/** Once a month: "How happy are you with the municipality's services?" Can be put off until next month. */
+function MonthlySurvey() {
+  const [state, setState] = useState<{ month: string; monthName: string } | null>(null);
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api
+      .call<{ due: boolean; month: string; monthName: string }>("/api/survey")
+      .then((s) => s.due && localStorage.getItem(SURVEY_SKIP) !== s.month && setState(s))
+      .catch(() => {});
+  }, []);
+
+  if (!state) return null;
+  if (done)
+    return (
+      <section className="panel survey" role="status">
+        <strong>Teşekkürler!</strong> Yanıtın belediyeye isimsiz olarak iletildi.
+      </section>
+    );
+
+  async function send() {
+    setBusy(true);
+    setError("");
+    try {
+      await api.call("/api/survey", { body: { rating, comment } });
+      setDone(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Yanıt gönderilemedi.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="panel stack survey" aria-labelledby="survey-title">
+      <h2 id="survey-title">{state.monthName} anketi</h2>
+      <p>Bu ay belediye hizmetlerinden ne kadar memnunsun? Yanıtın isimsiz kalır.</p>
+      <div className="rate" role="radiogroup" aria-labelledby="survey-title">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} role="radio" aria-checked={rating === n} aria-label={`${n} — ${surveyWords[n]}`} className={n <= rating ? "on" : ""} onClick={() => setRating(n)}>
+            ★
+          </button>
+        ))}
+      </div>
+      <span className="muted">{rating ? surveyWords[rating] : "Bir yıldıza dokun."}</span>
+      {rating > 0 && (
+        <label>
+          Belediyeye iletmek istediğin bir şey var mı? (isteğe bağlı)
+          <textarea value={comment} maxLength={500} onChange={(e) => setComment(e.target.value)} placeholder="Örn. Sokak lambaları geç tamir ediliyor." />
+        </label>
+      )}
+      {error && <p className="error">{error}</p>}
+      <div className="row">
+        <button className="primary" disabled={!rating || busy} onClick={() => void send()}>
+          Gönder
+        </button>
+        <button
+          className="link"
+          onClick={() => {
+            localStorage.setItem(SURVEY_SKIP, state.month);
+            setState(null);
+          }}
+        >
+          Şimdi değil
+        </button>
+      </div>
+    </section>
+  );
+}
+
+const surveyWords = ["", "Hiç memnun değilim", "Memnun değilim", "İdare eder", "Memnunum", "Çok memnunum"];
+
 export function Home({
   onReport,
   onOpen,
@@ -283,6 +361,8 @@ export function Home({
       )}
 
       {places !== null && <AroundMe places={places} onOpen={onOpen} onJoined={() => void load()} />}
+
+      <MonthlySurvey />
 
       {past.length > 0 && (
         <section className="stack">

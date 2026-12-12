@@ -37,7 +37,9 @@ const WITH_COUNTS = `SELECT r.*,
   (SELECT count(*) FROM request_supporter s WHERE s.request_id = r.id) AS support_count,
   (SELECT count(*) FROM request m WHERE m.merged_into = r.id) AS merged_count,
   (SELECT d.status FROM request d WHERE d.id::text = r.duplicate_hint->>'id') AS duplicate_status,
-  (SELECT d.institution_id FROM request d WHERE d.id::text = r.duplicate_hint->>'id') AS duplicate_institution
+  (SELECT d.institution_id FROM request d WHERE d.id::text = r.duplicate_hint->>'id') AS duplicate_institution,
+  (SELECT count(*) FROM request_message rm WHERE rm.request_id = r.id) AS message_count,
+  (SELECT rm.author_role FROM request_message rm WHERE rm.request_id = r.id ORDER BY rm.created_at DESC LIMIT 1) AS last_message_role
   FROM request r`;
 
 
@@ -65,6 +67,9 @@ export function staffRoutes(ctx: Context): Router {
     return {
       delay: delayOf(r, ctx.now(), activeHold(counts?.hold as Hold | null, ctx.now()) ?? (counts?.hold as Hold | null) ?? null),
       hold: (counts?.hold ?? null) as Hold | null,
+      // Messages with the citizen; the last one from them means a reply is waiting.
+      messages: { count: Number(counts?.message_count ?? 0), awaitingReply: counts?.last_message_role === "citizen" },
+      sentBack: (counts?.sent_back_by ?? null) as string | null,
       // Came by phone: who called and how to reach them (staff only).
       intake: (counts?.intake ?? null) as { channel: "phone"; callerName: string; callerPhone: string } | null,
       feedback: (counts?.feedback ?? null) as { rating: number; comment: string; at: string } | null,
@@ -277,6 +282,24 @@ export function staffRoutes(ctx: Context): Router {
         .slice(0, 10)
         .map(({ x, distance }) => ({ ...row(rowToRequest(x), x, user), distanceMeters: Math.round(distance) }));
       res.json({ requests: similar });
+    }),
+  );
+
+  /** "Not ours": the institution sends the request back to the center with the reason; the agent leaves it alone. */
+  router.post(
+    "/staff/requests/:id/send-back",
+    handle(async (req, res) => {
+      const user = await staff(req);
+      const { reason } = z.object({ reason: z.string() }).parse(req.body);
+      const r = await visible(user, String(req.params.id));
+      const from = r.institution;
+      const after = await saveTransition(ctx, r.id, { type: "send_back", reason }, actor(user), {
+        inside: async (q) => {
+          await q.query("UPDATE request SET sent_back_by=$2 WHERE id=$1", [r.id, from]);
+        },
+      });
+      const counts = (await ctx.db.query(`${WITH_COUNTS} WHERE r.id=$1`, [r.id])).rows[0];
+      res.json({ request: row(after, counts, user) });
     }),
   );
 

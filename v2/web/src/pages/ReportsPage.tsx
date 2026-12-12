@@ -1,5 +1,14 @@
 import { useEffect, useState } from "react";
 import { api, download, type Report, type Summary } from "../api.ts";
+import { DRAFT_KEY, type Draft } from "./MaintenancePage.tsx";
+import { MonthlyReportBox, SurveyResults } from "./MonthlyParts.tsx";
+
+/** Opens the maintenance form with this hotspot's place and kind filled in. */
+function planAt(h: Report["hotspots"][number]) {
+  const draft: Draft = { category: h.category, point: { lat: h.lat, lng: h.lng }, title: `${h.sampleAddress ?? "Bölge"} çevresinde kalıcı onarım` };
+  sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  location.hash = "#bakim";
+}
 
 const ranges = [
   { days: 1, label: "Bugün" },
@@ -109,6 +118,7 @@ export function ReportsPage({ role }: { role: "center" | "institution" }) {
         </div>
       </div>
       {error && <p className="error">{error}</p>}
+      <MonthlyReportBox role={role} />
       {!report && !error && <p className="muted">Rapor hazırlanıyor…</p>}
       {s && (
         <>
@@ -168,11 +178,20 @@ export function ReportsPage({ role }: { role: "center" | "institution" }) {
                   {h.sampleAddress ? <b>{h.sampleAddress}</b> : <b>Aynı bölge</b>} çevresinde son {report.days} günde {h.categoryCount}{" "}
                   {h.categoryName.toLocaleLowerCase("tr")} bildirimi
                   {h.count > h.categoryCount ? ` (toplam ${h.count})` : ""}. <a href="#harita">Haritada gör</a>
+                  {role === "center" && (
+                    <>
+                      {" · "}
+                      <button className="link inline" onClick={() => planAt(h)}>
+                        Bakım planla
+                      </button>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>
             <small className="muted">Yaklaşık 250 m'lik bölgeler; katılan vatandaşlar da sayılır. Onarım ve yatırım planı için girdi olarak kullanılabilir.</small>
           </section>
+          <SurveyResults />
           {role === "center" && (
             <section className="stack">
               <h2>Kurumlara göre</h2>

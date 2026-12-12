@@ -4,6 +4,7 @@ import { clockTime, dateTime, holdReasons, type HoldReason } from "@kentbag/shar
 import { api } from "../app.ts";
 import { holdChoices, nextAction, shiftNow, readyNotes, remainingChoices, routeUrl, type CrewJob, type Queue } from "../crew.ts";
 import { enqueue, flush, localStatus, pending, type Pending } from "../outbox.ts";
+import { Messages } from "../../../shared/client/Messages.tsx";
 import { capturePhoto, currentPosition, isNative, onResume, openInMaps, preparePhoto, type LocalPhoto } from "../../../shared/client/native.ts";
 
 const priorityText = { urgent: "Acil", high: "Yüksek", normal: "Normal", low: "Düşük" } as const;
@@ -67,8 +68,40 @@ function HoldForm({ onHold }: { onHold: (body: Record<string, unknown>) => void 
   );
 }
 
-function CurrentJob({ job, status, onSend }: { job: CrewJob; status: string; onSend: Send }) {
-  const [step, setStep] = useState<"none" | "arrive" | "remaining" | "resolve" | "decline" | "hold">("none");
+/** Hand the job to another team of the same institution, with a short reason. */
+function HandoverForm({ teams, onHand }: { teams: Queue["handoverTeams"]; onHand: (body: Record<string, unknown>) => void }) {
+  const [team, setTeam] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  if (!teams.length) return <p className="muted">Kurumunuzda devredilebilecek başka ekip yok.</p>;
+  return (
+    <div className="stack">
+      <strong>Hangi ekibe devrediyorsunuz?</strong>
+      <div className="choices">
+        {teams.map((t) => (
+          <button key={t.id} aria-pressed={team === t.id} onClick={() => setTeam(t.id)}>
+            {t.name}
+            <small className="muted">
+              {" "}
+              · {t.onShift ? "mesaide" : "mesai dışı"} · {t.jobs} iş
+            </small>
+          </button>
+        ))}
+      </div>
+      <label>
+        Neden?
+        <textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Örn. Bu iş için onların aracı ve malzemesi gerekiyor." />
+      </label>
+      <button className="go big" disabled={!team || reason.trim().length < 10} onClick={() => onHand({ teamId: team, reason: reason.trim() })}>
+        İşi devret
+      </button>
+      <small className="muted">İş diğer ekibin listesine geçer; vatandaş yeni ekibi görür.</small>
+    </div>
+  );
+}
+
+function CurrentJob({ job, status, onSend, teams }: { job: CrewJob; status: string; onSend: Send; teams: Queue["handoverTeams"] }) {
+  const [step, setStep] = useState<"none" | "arrive" | "remaining" | "resolve" | "decline" | "hold" | "handover">("none");
+  const [talk, setTalk] = useState(job.messages?.awaitingReply ?? false);
   const [note, setNote] = useState("");
   const [photos, setPhotos] = useState<LocalPhoto[]>([]);
   const [error, setError] = useState("");
@@ -119,6 +152,7 @@ function CurrentJob({ job, status, onSend }: { job: CrewJob; status: string; onS
       {step === "arrive" && <MinutesPicker title="İş yaklaşık ne kadar sürer?" onPick={(m) => send("arrive", { remainingMinutes: m })} />}
       {step === "remaining" && <MinutesPicker title="Ne kadar kaldı?" onPick={(m) => send("remaining", { remainingMinutes: m })} />}
       {step === "hold" && <HoldForm onHold={(body) => send("hold", body)} />}
+      {step === "handover" && <HandoverForm teams={teams} onHand={(body) => send("handover", body)} />}
       {step === "resolve" && (
         <div className="stack">
           {notes.length > 0 && (
@@ -174,6 +208,23 @@ function CurrentJob({ job, status, onSend }: { job: CrewJob; status: string; onS
           {error}
         </p>
       )}
+      {step === "none" && (
+        <div className="stack talk">
+          <button aria-expanded={talk} onClick={() => setTalk((v) => !v)}>
+            {job.messages?.count ? `Vatandaşla mesajlar (${job.messages.count})` : "Vatandaşa soru sor"}
+            {job.messages?.awaitingReply && <span className="badge-new"> Yeni yanıt</span>}
+          </button>
+          {talk && (
+            <Messages
+              call={api.call}
+              path={`/api/crew/jobs/${job.id}/messages`}
+              canWrite
+              intro="Vatandaşa uygulama üzerinden yazılır, telefon numaraları paylaşılmaz."
+              placeholder="Örn. Kapı kapalı, tam yer neresi?"
+            />
+          )}
+        </div>
+      )}
       <div className="row secondary-actions">
         {step !== "none" && (
           <button className="link" onClick={() => setStep("none")}>
@@ -188,6 +239,11 @@ function CurrentJob({ job, status, onSend }: { job: CrewJob; status: string; onS
         {step === "none" && (
           <button className="link" onClick={() => setStep("hold")}>
             İşi ertele
+          </button>
+        )}
+        {step === "none" && (
+          <button className="link" onClick={() => setStep("handover")}>
+            Başka ekibe devret
           </button>
         )}
         {step === "none" && (
@@ -365,7 +421,7 @@ export function QueueScreen({ onSignOut }: { onSignOut: () => void }) {
       )}
       {error && !offline && <p className="error">{error}</p>}
       {queue && !current && !held.length && <p className="muted">Şu anda size atanmış iş yok. Yeni iş gelince burada görünür.</p>}
-      {current && <CurrentJob key={current.job.id + current.status} job={current.job} status={current.status} onSend={send(current.job.id)} />}
+      {current && <CurrentJob key={current.job.id + current.status} job={current.job} status={current.status} onSend={send(current.job.id)} teams={queue?.handoverTeams ?? []} />}
       {rest.length > 0 && (
         <section className="stack">
           <h2>Sıradaki işler</h2>
@@ -376,6 +432,7 @@ export function QueueScreen({ onSignOut }: { onSignOut: () => void }) {
               </strong>
               <span className="muted">{j.address || "Haritada işaretli konum"}</span>
               {j.etaArrival && <span className="num">Tahmini başlama {clockTime(j.etaArrival)}</span>}
+              {j.messages?.awaitingReply && <span className="badge-new">Vatandaş yanıt verdi</span>}
             </div>
           ))}
         </section>

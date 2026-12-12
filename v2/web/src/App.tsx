@@ -10,6 +10,7 @@ import { MapPage } from "./pages/MapPage.tsx";
 import { IncidentsPage } from "./pages/IncidentsPage.tsx";
 import { SummaryPage } from "./pages/SummaryPage.tsx";
 import { AuditPage } from "./pages/AuditPage.tsx";
+import { MaintenancePage } from "./pages/MaintenancePage.tsx";
 import { ResetPassword } from "./pages/ResetPassword.tsx";
 import { institutions, type InstitutionId } from "@kentbag/shared";
 
@@ -18,6 +19,7 @@ const tabs = [
   { hash: "", label: "Talepler" },
   { hash: "#harita", label: "Harita" },
   { hash: "#ariza", label: "Büyük arıza" },
+  { hash: "#bakim", label: "Bakım" },
   { hash: "#duyurular", label: "Duyurular" },
   { hash: "#personel", label: "Personel" },
   { hash: "#raporlar", label: "Raporlar" },
@@ -102,6 +104,7 @@ function Panel() {
       {staff && hash === "#raporlar" && <ReportsPage role={me.role as "center" | "institution"} />}
       {staff && hash === "#harita" && <MapPage role={me.role as "center" | "institution"} />}
       {staff && hash === "#ozet" && <SummaryPage role={me.role as "center" | "institution"} />}
+      {staff && hash === "#bakim" && <MaintenancePage role={me.role as "center" | "institution"} />}
       {staff && hash === "#kayit" && <AuditPage role={me.role as "center" | "institution"} />}
       {staff && hash === "#ariza" && <IncidentsPage role={me.role as "center" | "institution"} institution={me.institution} />}
       {me.role === "center" && !tabs.some((t) => t.hash && t.hash === hash) && <CenterPage />}

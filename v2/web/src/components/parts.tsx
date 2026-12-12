@@ -21,6 +21,12 @@ export function HoldFlag({ hold }: { hold?: { until: string } | null }) {
   return <span className="pill wait">Ertelendi</span>;
 }
 
+/** The citizen answered a question and nobody has written since. */
+export function MessageFlag({ messages }: { messages?: { awaitingReply: boolean } }) {
+  if (!messages?.awaitingReply) return null;
+  return <span className="pill reply">Vatandaş yanıt verdi</span>;
+}
+
 /** Late at its current stage; the reason is in the drawer and the tooltip. */
 export function DelayFlag({ delay }: { delay?: { reason: string } | null }) {
   if (!delay) return null;

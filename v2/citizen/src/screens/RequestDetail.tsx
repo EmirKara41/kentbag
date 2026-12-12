@@ -4,6 +4,22 @@ import { api, type CitizenView } from "../app.ts";
 import { RouteStrip, etaLine } from "../../../shared/client/RouteStrip.tsx";
 import { onResume } from "../../../shared/client/native.ts";
 import { ContactList } from "../../../shared/client/Referral.tsx";
+import { Messages } from "../../../shared/client/Messages.tsx";
+import { capturePhoto, isNative, preparePhoto } from "../../../shared/client/native.ts";
+
+/** Lets the citizen add one photo to a message: camera roll on the phone, a file in the browser. */
+async function pickPhoto(): Promise<string | null> {
+  const photo = isNative
+    ? await capturePhoto("gallery")
+    : await new Promise<Awaited<ReturnType<typeof preparePhoto>> | null>((resolve, reject) => {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = "image/*";
+        input.onchange = () => (input.files?.[0] ? preparePhoto(input.files[0]).then(resolve, reject) : resolve(null));
+        input.click();
+      });
+  return photo ? api.uploadPhoto(photo) : null;
+}
 
 function Stars({ value }: { value: number }) {
   return (
@@ -219,6 +235,19 @@ export function RequestDetail({ id, onBack }: { id: string; onBack: () => void }
                   Vazgeç
                 </button>
               </div>
+            </section>
+          )}
+          {r.relation === "own" && (isOpen(r.status) || r.status === "resolved") && (
+            <section className="panel stack">
+              <h2>Mesajlar</h2>
+              <Messages
+                call={api.call}
+                path={`/api/requests/${r.id}/messages`}
+                canWrite
+                pickPhoto={pickPhoto}
+                intro="Talebinle ilgilenen ekip ya da kurum sana buradan soru sorabilir. Sen de bilgi veya fotoğraf ekleyebilirsin. Telefon numaran paylaşılmaz."
+                placeholder="Örn. Okulun arka kapısı, yeşil binanın önü."
+              />
             </section>
           )}
           <section className="stack">

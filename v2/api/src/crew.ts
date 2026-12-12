@@ -33,7 +33,9 @@ export function crewRoutes(ctx: Context): Router {
       const user = await crewUser(req);
       const team = (await ctx.db.query("SELECT * FROM team WHERE id=$1", [user.teamId])).rows[0];
       const { rows } = await ctx.db.query(
-        `SELECT * FROM request WHERE team_id=$1 AND status IN ('assigned','en_route','on_site') ORDER BY queue_order NULLS LAST, created_at`,
+        `SELECT r.*, (SELECT count(*) FROM request_message m WHERE m.request_id=r.id) AS message_count,
+           (SELECT m.author_role FROM request_message m WHERE m.request_id=r.id ORDER BY m.created_at DESC LIMIT 1) AS last_message_role
+         FROM request r WHERE r.team_id=$1 AND r.status IN ('assigned','en_route','on_site') ORDER BY r.queue_order NULLS LAST, r.created_at`,
         [user.teamId],
       );
       // What citizens said about this team's work in the last 30 days (anonymous).
@@ -54,9 +56,18 @@ export function crewRoutes(ctx: Context): Router {
       const shifts = (await ctx.db.query("SELECT weekday, starts, ends FROM team_shift WHERE team_id=$1 ORDER BY weekday", [user.teamId])).rows.map(
         (s) => ({ weekday: Number(s.weekday), starts: s.starts as string, ends: s.ends as string }),
       );
+      // Teams this crew can hand a job to: the others of the same institution that are open.
+      const handoverTeams = (
+        await ctx.db.query(
+          `SELECT t.id, t.name, t.on_shift, (SELECT count(*) FROM request r WHERE r.team_id=t.id AND r.status IN ('assigned','en_route','on_site')) AS jobs
+           FROM team t WHERE t.institution_id=$1 AND t.id<>$2 AND t.active ORDER BY t.name`,
+          [team.institution_id, user.teamId],
+        )
+      ).rows.map((t) => ({ id: t.id as string, name: t.name as string, onShift: t.on_shift as boolean, jobs: Number(t.jobs) }));
       res.json({
         thanks,
         shifts,
+        handoverTeams,
         team: {
           id: team.id,
           name: team.name,
@@ -79,6 +90,7 @@ export function crewRoutes(ctx: Context): Router {
             point: r.point,
             photos: r.photoIds.map(link),
             hold: activeHold(row.hold as Hold | null, ctx.now()),
+            messages: { count: Number(row.message_count ?? 0), awaitingReply: row.last_message_role === "citizen" },
             queuePosition: r.queueOrder,
             etaArrival: r.etaArrival,
             etaFinish: r.etaFinish,
@@ -121,6 +133,18 @@ export function crewRoutes(ctx: Context): Router {
       const id = String(req.params.id);
       const current = await getRequest(ctx.db, id);
       if (!current || current.teamId !== user.teamId) throw new HttpError(409, NOT_YOURS);
+      if (req.params.action === "handover") {
+        // Another team of the same institution is better placed: hand it over with the reason.
+        const { teamId, reason } = z.object({ teamId: z.string().max(40), reason: z.string() }).parse(req.body);
+        const target = (await ctx.db.query("SELECT active FROM team WHERE id=$1", [teamId])).rows[0];
+        if (target && !target.active) throw new HttpError(409, "Bu ekip şu an kapalı; başka bir ekip seçin.");
+        const after = await saveTransition(ctx, id, { type: "assign", teamId, reason }, actor(user), {
+          inside: async (q) => {
+            await q.query("UPDATE request SET hold=NULL WHERE id=$1", [id]);
+          },
+        });
+        return void res.json({ job: { id, status: after.status, teamName: teamById(after.teamId!)?.name } });
+      }
       if (req.params.action === "hold") {
         // Not a change of stage: the job stays where it is, with a reason and a date to continue.
         if (!["assigned", "en_route", "on_site"].includes(current.status)) throw new HttpError(409, NOT_YOURS);

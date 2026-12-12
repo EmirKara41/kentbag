@@ -21,7 +21,9 @@ export type Action =
   | { type: "reject"; reason: string }
   | { type: "complete"; note: string }
   | { type: "merge"; into: string; reference: string }
-  | { type: "refer"; message: string };
+  | { type: "refer"; message: string }
+  /** An institution got a request that is not theirs: back to the center, with the reason. */
+  | { type: "send_back"; reason: string };
 
 export type Actor = {
   role: ActorRole;
@@ -56,6 +58,7 @@ const rules: Record<Action["type"], { from: RequestStatus[]; to: RequestStatus }
   complete: { from: ["routed", "planned"], to: "resolved" },
   merge: { from: ACTIVE, to: "merged" },
   refer: { from: ["received", "routed", "returned", "reopened", "assigned"], to: "referred" },
+  send_back: { from: ["routed", "returned", "reopened", "assigned"], to: "received" },
 };
 
 const forbid = (message = "Bu işlem için yetkiniz yok.") => new TransitionError("forbidden", message);
@@ -87,7 +90,11 @@ function authorize(req: CitizenRequest, action: Action, actor: Actor) {
       if (actor.role !== "agent" && actor.role !== "center") throw forbid();
       return;
     case "assign":
-      if (!(actor.role === "agent" || actor.role === "center" || ownInstitution)) throw forbid();
+      // A crew may hand its own job to another team of the same institution (checked below).
+      if (!(actor.role === "agent" || actor.role === "center" || ownInstitution || ownCrew)) throw forbid();
+      return;
+    case "send_back":
+      if (!ownInstitution) throw forbid();
       return;
     case "depart":
     case "arrive":
@@ -153,6 +160,16 @@ export function applyTransition(
       if (!team || team.institution !== req.institution)
         throw invalid("Seçilen ekip bu talebin kurumuna ait değil.");
       if (actor.role === "institution" && team.institution !== actor.institution) throw forbid();
+      if (actor.role === "crew") {
+        if (team.id === req.teamId) throw invalid("İşi başka bir ekibe devredin.");
+        const from = teamById(req.teamId!)?.name ?? "Ekip";
+        const reason = text(action.reason, 10, "Devir gerekçesi");
+        clearAssignment(next);
+        next.teamId = team.id;
+        next.agentReason = `${from} devretti: ${reason}`;
+        body = `${from} işi ${team.name.replace(/ekibi$/, "ekibine")} devretti.`;
+        break;
+      }
       clearAssignment(next);
       next.teamId = team.id;
       next.agentReason = action.reason;
@@ -220,6 +237,14 @@ export function applyTransition(
       next.institution = null;
       body = action.message;
       break;
+    case "send_back": {
+      const from = req.institution ? institutions[req.institution].name : "Kurum";
+      clearAssignment(next);
+      next.institution = null;
+      next.agentReason = `${from} geri gönderdi: ${text(action.reason, 10, "Gerekçe")}`;
+      body = "Talebin doğru kuruma yönlendirilmek üzere belediyeye geri gönderildi.";
+      break;
+    }
     case "merge":
       if (action.into === req.id) throw invalid("Talep kendisiyle birleştirilemez.");
       clearAssignment(next);

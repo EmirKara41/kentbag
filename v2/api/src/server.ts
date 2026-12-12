@@ -21,6 +21,9 @@ import { announcementRoutes } from "./announcements.ts";
 import { placeRoutes } from "./places.ts";
 import { incidentRoutes } from "./incidents.ts";
 import { centerRoutes } from "./center.ts";
+import { messageRoutes } from "./messages.ts";
+import { monthlyRoutes } from "./monthly.ts";
+import type { Mailer } from "./mail.ts";
 import { reportRoutes } from "./reports.ts";
 import type { PhotoJudge } from "./vision.ts";
 
@@ -37,6 +40,8 @@ export type ServerOptions = {
   classify?: Classify;
   classifyTimeoutMs?: number;
   pushSend?: PushSend;
+  /** Sends e-mail (monthly reports); without it sending is refused. */
+  mailer?: Mailer;
   /** Vision model for advisory photo checks; without it the checks are skipped. */
   photoJudge?: PhotoJudge;
   /** Keeps work running after the response (Vercel waitUntil); without it the work is awaited. */
@@ -116,6 +121,8 @@ export function createServer(options: ServerOptions): { app: Express; ctx: Conte
     }),
   );
 
+  // Before the crew and staff routes: "/crew/jobs/:id/messages" must not be read as a job action.
+  app.use("/api", messageRoutes(ctx));
   app.use("/api", citizenRoutes(ctx));
   app.use("/api", crewRoutes(ctx));
   app.use("/api", staffRoutes(ctx));
@@ -125,6 +132,7 @@ export function createServer(options: ServerOptions): { app: Express; ctx: Conte
   app.use("/api", placeRoutes(ctx));
   app.use("/api", incidentRoutes(ctx));
   app.use("/api", centerRoutes(ctx));
+  app.use("/api", monthlyRoutes(ctx));
   app.use("/api", reportRoutes(ctx));
   app.use("/api", demoRoutes(ctx, options.demoPassword));
   app.use("/api", (_req, res) => void res.status(404).json({ error: "Bulunamadı." }));

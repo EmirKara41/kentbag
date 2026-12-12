@@ -236,6 +236,8 @@ export function createAgent(deps: {
     if (!r) return;
     if (r.status === "received") {
       if (!(await centerAgentOn(deps.db))) return;
+      // Sent back by an institution as not theirs: a person at the center decides where it goes.
+      if ((await deps.db.query("SELECT sent_back_by FROM request WHERE id=$1", [id])).rows[0]?.sent_back_by) return;
       if (await referIfOutside(r)) return;
       const [result, photo] = await Promise.all([classify(r), checkPhotos(r)]);
       const institution = institutionFor(r.category);

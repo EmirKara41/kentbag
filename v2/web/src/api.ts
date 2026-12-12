@@ -76,6 +76,10 @@ export type StaffRequest = {
   feedback: { rating: number; comment: string; at: string } | null;
   /** A likely earlier report of the same problem, suggested for merging. */
   duplicateHint: { id: string; reference: string; distanceMeters: number; createdAt: string } | null;
+  /** Messages with the citizen; awaitingReply when the citizen wrote last. */
+  messages?: { count: number; awaitingReply: boolean };
+  /** The institution that sent it back to the center as not theirs. */
+  sentBack?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -172,7 +176,7 @@ export type Report = {
     score: number | null;
     previous: { score: number | null; avgResolutionMinutes: number | null; avgRating: number | null };
   })[];
-  hotspots: { lat: number; lng: number; count: number; categoryName: string; categoryCount: number; sampleAddress: string | null }[];
+  hotspots: { lat: number; lng: number; count: number; category: string; categoryName: string; categoryCount: number; sampleAddress: string | null }[];
   unrouted: number;
 };
 

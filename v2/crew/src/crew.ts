@@ -30,6 +30,8 @@ export type CrewJob = {
   createdAt: string;
   /** Paused by the crew, with the reason and the date to continue. */
   hold: Hold | null;
+  /** Messages with the citizen; awaitingReply when the citizen wrote last. */
+  messages: { count: number; awaitingReply: boolean };
 };
 
 export type Queue = {
@@ -39,6 +41,8 @@ export type Queue = {
   shifts: { weekday: number; starts: string; ends: string }[];
   /** How citizens rated this team's work in the last 30 days. */
   thanks: { count: number; average: number; comments: string[] } | null;
+  /** Other teams of the same institution a job can be handed to. */
+  handoverTeams: { id: string; name: string; onShift: boolean; jobs: number }[];
 };
 
 /** Tap-to-fill closing notes; the crew can still edit them. */

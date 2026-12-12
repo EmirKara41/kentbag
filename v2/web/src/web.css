@@ -133,3 +133,11 @@ label.check input { width: 18px; height: 18px; min-height: 0; margin: 0; flex: n
 .hotspot-list { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .filters input { min-width: 220px; }
 .audit td { vertical-align: top; }
+.pill.reply { background: #e6f4ec; color: var(--done); border-color: #b5dcc4; font-weight: 700; }
+.talk summary { cursor: pointer; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.talk[open] summary { margin-bottom: 12px; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+ul.plain { list-style: none; margin: 0; padding: 0; }
+.survey-bars { display: grid; gap: 6px; }
+.month-report { border-left: 4px solid var(--civic); }
+button.link.inline { padding: 0; min-height: 0; font-weight: 700; }

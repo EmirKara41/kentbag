@@ -3,13 +3,15 @@ import { clockTime, institutionIds, institutions, isLive, type RequestStatus } f
 import { api, type StaffRequest, type StaffRequestDetail } from "../api.ts";
 import { usePolling, useAgentSettings } from "../components/hooks.ts";
 import { RequestDrawer } from "../components/RequestDrawer.tsx";
-import { DelayFlag, DuplicateFlag, HoldFlag, PhotoFlag, Priority, StatusPill } from "../components/parts.tsx";
+import { DelayFlag, DuplicateFlag, HoldFlag, MessageFlag, PhotoFlag, Priority, StatusPill } from "../components/parts.tsx";
 import { NextStep } from "../components/NextStep.tsx";
 import { BulkBar } from "../components/BulkBar.tsx";
 import { PhoneIntake } from "../components/PhoneIntake.tsx";
 
 const filters: { key: string; label: string; match: (r: StaffRequest) => boolean; alert?: boolean }[] = [
   { key: "late", label: "Geciken", match: (r) => !!r.delay, alert: true },
+  { key: "sentBack", label: "Kurum geri gönderdi", match: (r) => !!r.sentBack && r.status === "received", alert: true },
+  { key: "replies", label: "Vatandaş yanıtı", match: (r) => !!r.messages?.awaitingReply },
   { key: "duplicates", label: "Olası tekrar", match: (r) => !!r.duplicateHint },
   { key: "received", label: "Onay bekleyen", match: (r) => r.status === "received" },
   { key: "waiting", label: "Atama bekleyen", match: (r) => r.kind === "issue" && (r.status === "routed" || r.status === "returned" || r.status === "reopened") },
@@ -109,7 +111,8 @@ export function CenterPage() {
               <strong>
                 {r.categoryName} {r.kind === "improvement" ? <span className="kind-tag">Öneri</span> : <Priority value={r.priority} />}
                 {r.supportCount + r.mergedCount > 0 && <span className="support"> · +{r.supportCount + r.mergedCount} etkilenen</span>}{" "}
-                <PhotoFlag check={r.photoCheck} /> <DelayFlag delay={r.delay} /> <HoldFlag hold={r.hold} /> <DuplicateFlag hint={r.duplicateHint} />
+                <PhotoFlag check={r.photoCheck} /> <DelayFlag delay={r.delay} /> <HoldFlag hold={r.hold} /> <DuplicateFlag hint={r.duplicateHint} />{" "}
+                <MessageFlag messages={r.messages} />
               </strong>
               <span className="meta">
                 {r.reference} · {r.address || "Haritada işaretli"}

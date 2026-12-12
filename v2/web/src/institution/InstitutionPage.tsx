@@ -3,7 +3,7 @@ import { clockTime, dateTime, institutions, type InstitutionId } from "@kentbag/
 import { api, type StaffRequest, type StaffRequestDetail, type TeamBoard } from "../api.ts";
 import { usePolling, useAgentSettings } from "../components/hooks.ts";
 import { RequestDrawer } from "../components/RequestDrawer.tsx";
-import { DelayFlag, DuplicateFlag, HoldFlag, PhotoFlag, Priority, StatusPill } from "../components/parts.tsx";
+import { DelayFlag, DuplicateFlag, HoldFlag, MessageFlag, PhotoFlag, Priority, StatusPill } from "../components/parts.tsx";
 import { NextStep } from "../components/NextStep.tsx";
 import { BulkBar } from "../components/BulkBar.tsx";
 import { ShiftEditor, shiftSummary } from "../components/ShiftEditor.tsx";
@@ -49,7 +49,7 @@ function WaitingCard({
       <div className="spread">
         <strong>
           <input type="checkbox" checked={picked} onChange={onPick} aria-label={`${request.reference} seç`} /> {request.categoryName} <Priority value={request.priority} /> <PhotoFlag check={request.photoCheck} /> <DelayFlag delay={request.delay} />{" "}
-          <DuplicateFlag hint={request.duplicateHint} />
+          <DuplicateFlag hint={request.duplicateHint} /> <MessageFlag messages={request.messages} />
         </strong>
         <StatusPill status={request.status} label={request.status === "routed" ? "Atama bekliyor" : request.statusLabel} />
       </div>
@@ -210,7 +210,7 @@ export function InstitutionPage({ institution }: { institution: string }) {
         </section>
       </div>
       <BulkBar selected={(requests.data ?? []).filter((r) => picked.has(r.id))} onDone={refreshAll} onClear={() => setPicked(new Set())} />
-      {open && <RequestDrawer id={open} onClose={() => setOpen(null)} nextStep={nextStep} />}
+      {open && <RequestDrawer id={open} onClose={() => setOpen(null)} nextStep={nextStep} role="institution" onChanged={() => void refreshAll()} />}
     </main>
   );
 }

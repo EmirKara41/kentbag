@@ -238,4 +238,55 @@ CREATE TABLE IF NOT EXISTS team_shift (
 ALTER TABLE request ADD COLUMN IF NOT EXISTS intake jsonb;
 `,
   },
+  {
+    name: "011_messages_maintenance_survey",
+    sql: `
+-- An institution sent the request back as not theirs: the agent leaves it for the center to route.
+ALTER TABLE request ADD COLUMN IF NOT EXISTS sent_back_by text;
+-- Short messages between staff or crew and the reporting citizen, inside one request.
+CREATE TABLE IF NOT EXISTS request_message (
+  id uuid PRIMARY KEY,
+  request_id uuid NOT NULL REFERENCES request(id) ON DELETE CASCADE,
+  author_role text NOT NULL CHECK (author_role IN ('citizen','center','institution','crew')),
+  author_id text NOT NULL,
+  body text NOT NULL,
+  photo_ids uuid[] NOT NULL DEFAULT '{}',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS request_message_request ON request_message(request_id, created_at);
+-- Planned (preventive) maintenance opened by the center where problems keep coming back.
+CREATE TABLE IF NOT EXISTS maintenance (
+  id uuid PRIMARY KEY,
+  institution_id text NOT NULL,
+  category text NOT NULL,
+  title text NOT NULL,
+  note text NOT NULL DEFAULT '',
+  lat double precision NOT NULL,
+  lng double precision NOT NULL,
+  radius_m integer NOT NULL,
+  due_date date NOT NULL,
+  status text NOT NULL DEFAULT 'planned' CHECK (status IN ('planned','done','cancelled')),
+  done_note text,
+  created_by text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  done_at timestamptz
+);
+-- One satisfaction answer per citizen per month.
+CREATE TABLE IF NOT EXISTS survey_answer (
+  user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  month text NOT NULL,
+  rating smallint NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment text NOT NULL DEFAULT '',
+  neighborhood text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, month)
+);
+-- Which monthly reports went out, so the scheduled job never sends one twice.
+CREATE TABLE IF NOT EXISTS monthly_report (
+  month text PRIMARY KEY,
+  sent_at timestamptz NOT NULL,
+  recipients integer NOT NULL
+);
+`,
+  },
 ];

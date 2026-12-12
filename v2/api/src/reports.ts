@@ -11,7 +11,7 @@ const FAST_ARRIVAL_MINUTES = 120;
 const DAY = 86_400_000;
 const query = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) });
 
-type Line = ReturnType<typeof rowToRequest> & {
+export type Line = ReturnType<typeof rowToRequest> & {
   arrivedAt: Date | null;
   reopened: boolean;
   supportCount: number;
@@ -21,7 +21,7 @@ type Line = ReturnType<typeof rowToRequest> & {
 const minutesBetween = (a: Date, b: Date) => Math.max(0, Math.round((b.getTime() - a.getTime()) / 60_000));
 const average = (values: number[]) => (values.length ? Math.round(values.reduce((s, v) => s + v, 0) / values.length) : null);
 
-function summarize(lines: Line[]) {
+export function summarize(lines: Line[]) {
   const issues = lines.filter((l) => l.kind === "issue" && l.status !== "merged");
   const arrival = issues.filter((l) => l.arrivedAt).map((l) => minutesBetween(l.createdAt, l.arrivedAt!));
   const resolution = issues.filter((l) => l.status === "resolved" && l.resolvedAt).map((l) => minutesBetween(l.createdAt, l.resolvedAt!));
@@ -58,6 +58,31 @@ export function scoreOf(s: { avgRating: number | null; reopenRate: number | null
   return Math.round(parts.reduce((a, p) => a + p.w * p.v, 0) / weight);
 }
 
+/** Requests created in [since, until), with what the reports need; optionally one institution's only. */
+export async function loadLines(db: Context["db"], since: Date, until: Date, institution?: InstitutionId): Promise<Line[]> {
+  const params: unknown[] = [since, until];
+  let scope = "";
+  if (institution) {
+    params.push(institution);
+    scope = "AND r.institution_id=$3";
+  }
+  const { rows } = await db.query(
+    `SELECT r.*,
+       (SELECT min(e.created_at) FROM request_event e WHERE e.request_id=r.id AND e.type='arrive') AS arrived_at,
+       EXISTS (SELECT 1 FROM request_event e WHERE e.request_id=r.id AND e.type='reopen') AS reopened,
+       (SELECT count(*) FROM request_supporter s WHERE s.request_id=r.id) AS support_count
+     FROM request r WHERE r.created_at >= $1 AND r.created_at < $2 ${scope} ORDER BY r.created_at DESC`,
+    params,
+  );
+  return rows.map((row) => ({
+    ...rowToRequest(row),
+    arrivedAt: row.arrived_at ? new Date(row.arrived_at) : null,
+    reopened: row.reopened,
+    supportCount: Number(row.support_count),
+    rating: row.feedback?.rating ?? null,
+  }));
+}
+
 /** Numbers for the center and institutions; institutions see only their own requests. */
 export function reportRoutes(ctx: Context): Router {
   const router = express.Router();
@@ -70,27 +95,7 @@ export function reportRoutes(ctx: Context): Router {
     // Up to and including this moment for the period; the previous one ends where this one starts.
     const until = new Date(ctx.now().getTime() + (previous ? -days * DAY : 1));
     const since = new Date(until.getTime() - days * DAY);
-    const params: unknown[] = [since, until];
-    let scope = "";
-    if (user.role === "institution") {
-      params.push(user.institution);
-      scope = "AND r.institution_id=$3";
-    }
-    const { rows } = await ctx.db.query(
-      `SELECT r.*,
-         (SELECT min(e.created_at) FROM request_event e WHERE e.request_id=r.id AND e.type='arrive') AS arrived_at,
-         EXISTS (SELECT 1 FROM request_event e WHERE e.request_id=r.id AND e.type='reopen') AS reopened,
-         (SELECT count(*) FROM request_supporter s WHERE s.request_id=r.id) AS support_count
-       FROM request r WHERE r.created_at >= $1 AND r.created_at < $2 ${scope} ORDER BY r.created_at DESC`,
-      params,
-    );
-    const lines: Line[] = rows.map((row) => ({
-      ...rowToRequest(row),
-      arrivedAt: row.arrived_at ? new Date(row.arrived_at) : null,
-      reopened: row.reopened,
-      supportCount: Number(row.support_count),
-      rating: row.feedback?.rating ?? null,
-    }));
+    const lines = await loadLines(ctx.db, since, until, user.role === "institution" ? user.institution : undefined);
     return { user, days, since, lines };
   }
 

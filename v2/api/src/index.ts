@@ -39,6 +39,7 @@ const { app } = createServer({
     ? geminiJudge(process.env.GEMINI_API_KEY, process.env.GEMINI_VISION_MODEL || process.env.GEMINI_MODEL || "gemini-3.5-flash-lite")
     : undefined,
   defer: process.env.VERCEL ? (work) => waitUntil(work) : undefined,
+  mailer,
   pushSend: await firebaseSend(process.env.FIREBASE_SERVICE_ACCOUNT),
   demoPassword: process.env.DEMO_LOGIN === "on" ? process.env.DEMO_PASSWORD : undefined,
 });

@@ -65,6 +65,17 @@ güçlendirmesi, sonra ürünleştirme. Her adımdan sonra kısa bir değerlendi
 - [ ] Birden fazla belediyeyi aynı sistemde çalıştırma.
 - [ ] Belediye için kurulum ve eğitim dokümanı.
 
+## 6b. Hizmet iyileştirmeleri (ikinci tur)
+
+- [x] Talep içi mesajlaşma: kurum ya da ekip soru sorar, vatandaş cevaplar ya da fotoğraf ekler (numaralar paylaşılmaz)
+- [x] Başka ekibe devir: ekip işi kendi kurumundaki uygun ekibe gerekçeyle devreder
+- [x] Yanlış kurum iadesi: kurum, kendisine yanlış düşen talebi gerekçeyle merkeze geri gönderir
+- [x] Önleyici bakım: belediye panelinde, tekrar eden sorunlardan planlı bakım işi açılır
+- [x] Aylık otomatik rapor e-postası (yönetime)
+- [x] Aylık vatandaş memnuniyet anketi
+- [ ] Arayüzün elden geçirilmesi ve genel değerlendirme
+- Sonraya: SMS bildirimi (ücretli sağlayıcı gerekir). Muhtarlık sistemin dışında.
+
 ## Yapılanlar
 
 - [x] Çözüm teyidi ve memnuniyet puanı, gecikme uyarıları (personel), otomatik birleştirme önerisi, panel haritası

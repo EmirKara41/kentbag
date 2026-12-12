@@ -189,3 +189,24 @@ test("outside the area: only center or agent refers; center can take it back", a
   ok(request, { type: "route", institution: "public-works", reason: "Merkez işleme aldı." }, center, "routed");
   assert.equal(statusLabel(request), "Yetki alanı dışında");
 });
+
+test("a crew hands its job to another team of the same institution, with a reason", async () => {
+  const start = base({ status: "assigned", category: "water", institution: "water", teamId: "su-ariza" });
+  const crew = { role: "crew" as const, teamId: "su-ariza", userId: "c1", institution: "water" as const };
+  const { request, event } = applyTransition(start, { type: "assign", teamId: "su-kanal", reason: "Bu iş kanalizasyon hattında." }, crew, new Date());
+  assert.equal(request.teamId, "su-kanal");
+  assert.match(event.body, /devretti/);
+  assert.throws(() => applyTransition(start, { type: "assign", teamId: "su-kanal", reason: "kısa" }, crew, new Date()), /Devir gerekçesi/);
+  assert.throws(() => applyTransition(start, { type: "assign", teamId: "elk-ariza", reason: "Bu iş elektrikle ilgili, oraya gitsin." }, crew, new Date()), /kurumuna ait değil/);
+  assert.throws(() => applyTransition(start, { type: "assign", teamId: "su-kanal", reason: "Başka ekibin işi bu, devrediyorum." }, { ...crew, teamId: "su-kanal" }, new Date()), /yetkiniz/);
+});
+
+test("an institution sends a request that is not theirs back to the center", async () => {
+  const start = base({ status: "routed", category: "water", institution: "water" });
+  const { request, event } = applyTransition(start, { type: "send_back", reason: "Bu sorun yol çalışmasından, Fen İşleri bakmalı." }, { role: "institution", institution: "water", userId: "i1" }, new Date());
+  assert.equal(request.status, "received");
+  assert.equal(request.institution, null);
+  assert.match(request.agentReason!, /Su ve Kanalizasyon geri gönderdi/);
+  assert.match(event.body, /belediyeye geri gönderildi/);
+  assert.throws(() => applyTransition(start, { type: "send_back", reason: "Bizim değil, başka kuruma ait." }, { role: "institution", institution: "electricity", userId: "i2" }, new Date()), /yetkiniz/);
+});

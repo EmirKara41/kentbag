@@ -9,7 +9,7 @@ import { api } from "./app.ts";
 export type Pending = {
   id: string;
   jobId: string;
-  action: "depart" | "arrive" | "remaining" | "resolve" | "decline" | "hold";
+  action: "depart" | "arrive" | "remaining" | "resolve" | "decline" | "hold" | "handover";
   body: Record<string, unknown>;
   photos: LocalPhoto[];
   at: string;
@@ -76,7 +76,7 @@ export function localStatus(jobId: string, status: string) {
   for (const p of pending().filter((x) => x.jobId === jobId)) {
     if (p.action === "depart") s = "en_route";
     if (p.action === "arrive") s = "on_site";
-    if (p.action === "resolve" || p.action === "decline") s = "gone";
+    if (p.action === "resolve" || p.action === "decline" || p.action === "handover") s = "gone";
   }
   return s;
 }

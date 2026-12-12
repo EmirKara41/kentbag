@@ -1,7 +1,51 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { dateTime, holdReasons } from "@kentbag/shared";
+import { dateTime, holdReasons, institutions, isOpen, type InstitutionId } from "@kentbag/shared";
 import { api, type StaffRequestDetail } from "../api.ts";
 import { AiNote, MapView, Priority, RouteStrip, Stars, StatusPill, Timeline } from "./parts.tsx";
+import { Messages } from "../../../shared/client/Messages.tsx";
+
+/** "Not ours": the institution sends the request back to the center, which routes it by hand. */
+function SendBack({ detail, onDone }: { detail: StaffRequestDetail; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  if (!open)
+    return (
+      <button className="link" onClick={() => setOpen(true)}>
+        Bu talep kurumumuza ait değil
+      </button>
+    );
+  async function send() {
+    setBusy(true);
+    setError("");
+    try {
+      // It leaves this institution's list, so close and let the page reload.
+      await api(`/api/staff/requests/${detail.id}/send-back`, { body: { reason } });
+      onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Geri gönderilemedi.");
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="panel stack tight">
+      <label>
+        Neden sizin değil? Belediye merkezi doğru kuruma yönlendirecek.
+        <textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Örn. Su hattı değil, yağmur suyu kanalı; Fen İşleri bakmalı." />
+      </label>
+      <div className="row">
+        <button className="primary" disabled={busy || reason.trim().length < 10} onClick={() => void send()}>
+          Belediyeye geri gönder
+        </button>
+        <button className="link" onClick={() => setOpen(false)}>
+          Vazgeç
+        </button>
+      </div>
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
 
 const hoursAgo = (iso: string, from: string) => {
   const h = Math.round((new Date(from).getTime() - new Date(iso).getTime()) / 3_600_000);
@@ -49,10 +93,15 @@ export function RequestDrawer({
   id,
   onClose,
   nextStep,
+  role = "center",
+  onChanged,
 }: {
   id: string;
   onClose: () => void;
   nextStep: (detail: StaffRequestDetail, refresh: () => Promise<void>) => ReactNode;
+  role?: "center" | "institution";
+  /** Reloads the page behind the drawer after a change that moves the request elsewhere. */
+  onChanged?: () => void;
 }) {
   const [detail, setDetail] = useState<StaffRequestDetail | null>(null);
   const [error, setError] = useState("");
@@ -119,6 +168,12 @@ export function RequestDrawer({
               {detail.hold.note ? ` (${detail.hold.note})` : ""}. Tahmini devam: {dateTime(detail.hold.until)}.
             </p>
           )}
+          {detail.sentBack && detail.status === "received" && (
+            <p className="late-note" role="status">
+              <strong>{institutions[detail.sentBack as InstitutionId]?.name ?? "Kurum"} geri gönderdi.</strong> {detail.agentReason?.replace(/^.*?geri gönderdi: /, "")} Doğru kurumu
+              seçin; ajan bu talebi kendiliğinden yönlendirmez.
+            </p>
+          )}
           {detail.duplicateHint && <DuplicateSuggestion detail={detail} refresh={refresh} />}
           {detail.feedback && (
             <p className="feedback-note">
@@ -138,6 +193,42 @@ export function RequestDrawer({
             </p>
           )}
           <section className="next panel stack">{nextStep(detail, refresh)}</section>
+          {role === "institution" && ["routed", "returned", "reopened", "assigned"].includes(detail.status) && (
+            <SendBack
+              detail={detail}
+              onDone={() => {
+                onChanged?.();
+                onClose();
+              }}
+            />
+          )}
+          {(isOpen(detail.status) || detail.status === "resolved") && detail.status !== "referred" ? (
+            <details className="panel talk" open={detail.messages?.awaitingReply || undefined}>
+              <summary>
+                <strong>Vatandaşla mesajlar</strong>
+                {detail.messages?.count ? ` (${detail.messages.count})` : ""}
+                {detail.messages?.awaitingReply && <span className="pill reply">Yanıt verdi</span>}
+              </summary>
+              <Messages
+                call={api}
+                path={`/api/staff/requests/${detail.id}/messages`}
+                canWrite={!detail.intake}
+                intro={
+                  detail.intake
+                    ? "Bu talep telefonla geldi; vatandaşın uygulaması yok. Gerekirse arayın."
+                    : "Vatandaş uygulamada görür ve yanıtlar. Telefon numaraları paylaşılmaz."
+                }
+                placeholder="Örn. Tam yer neresi? Bir fotoğraf ekleyebilir misiniz?"
+              />
+            </details>
+          ) : (
+            (detail.messages?.count ?? 0) > 0 && (
+              <details className="panel talk">
+                <summary>Vatandaşla mesajlar ({detail.messages!.count})</summary>
+                <Messages call={api} path={`/api/staff/requests/${detail.id}/messages`} canWrite={false} />
+              </details>
+            )
+          )}
           <p>{detail.description}</p>
           <p className="muted">
             {detail.address || "Adres yazılmamış"}
@@ -154,7 +245,7 @@ export function RequestDrawer({
             </div>
           )}
           <AiNote kind="photo" check={detail.photoCheck} />
-          {detail.agentReason && (
+          {detail.agentReason && !(detail.sentBack && detail.status === "received") && (
             <p className="agent-note">
               <strong>Ajanın gerekçesi:</strong> {detail.agentReason}
             </p>
