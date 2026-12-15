@@ -4,6 +4,8 @@ import { api, placeName, type Announcement, type CitizenView, type NearbyProblem
 import { etaLine } from "../../../shared/client/RouteStrip.tsx";
 import { currentPosition, onResume } from "../../../shared/client/native.ts";
 import type { ReportStart } from "../report.ts";
+import { Camera, ChevronRight, Lightbulb, MapPin, Plus, Settings as SettingsIcon } from "lucide-react";
+import { CategoryIcon, Plate } from "../../../shared/client/icons.tsx";
 
 const quick = (Object.keys(categories) as CategoryId[]).filter((id) => categories[id].kind === "issue");
 const AROUND_KEY = "kb.around";
@@ -19,19 +21,23 @@ function Card({ r, onOpen }: { r: CitizenView; onOpen: (id: string) => void }) {
   const open = isOpen(r.status);
   return (
     <button className={`request-card ${isLive(r.status) ? "live" : ""} ${open ? "" : "past"}`} onClick={() => onOpen(r.id)}>
-      <span className="spread">
-        <strong>
+      <span className="card-top">
+        <span className="card-icon">
+          <CategoryIcon id={r.category} size={20} />
+        </span>
+        <strong className="card-title">
           {r.categoryName}
           {r.kind === "improvement" && <span className="tag">Öneri</span>}
           {r.relation === "following" && <span className="tag">Takip ediyorsun</span>}
         </strong>
-        <span className="muted num">{r.reference}</span>
+        <Plate small>{r.reference.replace(/^KB-/, "")}</Plate>
       </span>
       {open && <span className="eta">{etaLine(r.status, r.etaArrival, r.etaFinish, r.queuePosition, r.kind)}</span>}
       {open && r.waitNote && <span className="wait-note">{r.waitNote}</span>}
-      <span className="muted">
+      <span className="card-foot muted">
         {r.statusLabel}
         {r.mergedWith ? ` · ${r.mergedWith} ile birlikte` : ""}
+        <ChevronRight size={18} aria-hidden="true" />
       </span>
     </button>
   );
@@ -332,22 +338,32 @@ export function Home({
           <span className="brand-mark" aria-hidden="true" />
           KentBağ
         </div>
-        <button className="link" onClick={onSettings}>
-          Ayarlar
+        <button className="icon-button" onClick={onSettings} aria-label="Ayarlar">
+          <SettingsIcon size={22} aria-hidden="true" />
         </button>
       </header>
 
       <section className="signal-panel" aria-labelledby="report-title">
+        <span className="hero-place">
+          <MapPin size={16} aria-hidden="true" />
+          {places?.find((p) => p.label === "home")?.neighborhood ? `${places.find((p) => p.label === "home")!.neighborhood} Mah.` : "Oltu"}
+        </span>
         <h1 id="report-title">Ne gördün?</h1>
         <p>Fotoğrafını çek, yerini işaretle. Ekip yola çıkınca buradan görürsün.</p>
         <div className="quick" role="group" aria-label="Sorunun türü">
           {quick.map((id) => (
             <button key={id} onClick={() => onReport({ category: id })}>
+              <CategoryIcon id={id} size={24} />
               {categories[id].name}
             </button>
           ))}
+          <button onClick={() => onReport()}>
+            <Plus size={24} aria-hidden="true" />
+            Başka bir sorun
+          </button>
         </div>
         <button className="report-go" onClick={() => onReport()}>
+          <Camera size={24} aria-hidden="true" />
           Sorun bildir
         </button>
       </section>
@@ -390,8 +406,13 @@ export function Home({
         </section>
       )}
 
-      <button className="link idea" onClick={() => onReport({ kind: "improvement" })}>
-        Mahallen için bir iyileştirme önermek ister misin?
+      <button className="idea" onClick={() => onReport({ kind: "improvement" })}>
+        <Lightbulb size={22} aria-hidden="true" />
+        <span>
+          <strong>Mahallen için bir önerin mi var?</strong>
+          <small>Aydınlatma, kaldırım, park: belediyeye ilet.</small>
+        </span>
+        <ChevronRight size={20} aria-hidden="true" />
       </button>
     </main>
   );

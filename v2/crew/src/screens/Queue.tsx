@@ -5,6 +5,8 @@ import { api } from "../app.ts";
 import { holdChoices, nextAction, shiftNow, readyNotes, remainingChoices, routeUrl, type CrewJob, type Queue } from "../crew.ts";
 import { enqueue, flush, localStatus, pending, type Pending } from "../outbox.ts";
 import { Messages } from "../../../shared/client/Messages.tsx";
+import { CategoryIcon, Plate } from "../../../shared/client/icons.tsx";
+import { ArrowLeftRight, Ban, Clock, MessageCircle, Navigation, Pause, X } from "lucide-react";
 import { capturePhoto, currentPosition, isNative, onResume, openInMaps, preparePhoto, type LocalPhoto } from "../../../shared/client/native.ts";
 
 const priorityText = { urgent: "Acil", high: "Yüksek", normal: "Normal", low: "Düşük" } as const;
@@ -125,16 +127,28 @@ function CurrentJob({ job, status, onSend, teams }: { job: CrewJob; status: stri
   }
 
   return (
-    <section className="panel stack current">
+    <section className="stack current" aria-label="Elinizdeki iş">
+      <header className="order-head">
+        <div className="spread">
+          <h2>
+            <CategoryIcon id={job.category} size={26} />
+            {job.categoryName}
+          </h2>
+          <span className={`prio prio-${job.priority}`}>{priorityText[job.priority]}</span>
+        </div>
+        <span className="order-meta">{job.address || "Haritada işaretli konum"}</span>
+      </header>
+      <div className="order-body">
       <div className="spread">
-        <h2>{job.categoryName}</h2>
-        <span className={`prio prio-${job.priority}`}>{priorityText[job.priority]}</span>
+        <Plate>{job.reference}</Plate>
+        {job.point && (
+          <button onClick={() => openInMaps(job.point!, job.categoryName)}>
+            <Navigation size={20} aria-hidden="true" />
+            Yol tarifi
+          </button>
+        )}
       </div>
       <p>{job.description}</p>
-      <p className="muted">
-        {job.address || "Haritada işaretli konum"} · {job.reference}
-      </p>
-      {job.point && <button onClick={() => openInMaps(job.point!, job.categoryName)}>Navigasyonda aç</button>}
       {job.photos.length > 0 && (
         <div className="photos">
           {job.photos.map((p) => (
@@ -145,9 +159,11 @@ function CurrentJob({ job, status, onSend, teams }: { job: CrewJob; status: stri
       {status === "on_site" && job.etaFinish && <p className="eta">Tahmini bitiş {clockTime(job.etaFinish)}</p>}
 
       {step === "none" && action && (
-        <button className="go huge" onClick={() => (action.action === "depart" ? send("depart") : setStep(action.action === "arrive" ? "arrive" : "resolve"))}>
-          {action.label}
-        </button>
+        <div className="action-dock">
+          <button className="go huge" onClick={() => (action.action === "depart" ? send("depart") : setStep(action.action === "arrive" ? "arrive" : "resolve"))}>
+            {action.label}
+          </button>
+        </div>
       )}
       {step === "arrive" && <MinutesPicker title="İş yaklaşık ne kadar sürer?" onPick={(m) => send("arrive", { remainingMinutes: m })} />}
       {step === "remaining" && <MinutesPicker title="Ne kadar kaldı?" onPick={(m) => send("remaining", { remainingMinutes: m })} />}
@@ -211,6 +227,7 @@ function CurrentJob({ job, status, onSend, teams }: { job: CrewJob; status: stri
       {step === "none" && (
         <div className="stack talk">
           <button aria-expanded={talk} onClick={() => setTalk((v) => !v)}>
+            <MessageCircle size={20} aria-hidden="true" />
             {job.messages?.count ? `Vatandaşla mesajlar (${job.messages.count})` : "Vatandaşa soru sor"}
             {job.messages?.awaitingReply && <span className="badge-new"> Yeni yanıt</span>}
           </button>
@@ -225,32 +242,38 @@ function CurrentJob({ job, status, onSend, teams }: { job: CrewJob; status: stri
           )}
         </div>
       )}
-      <div className="row secondary-actions">
+      <div className="secondary-actions">
         {step !== "none" && (
-          <button className="link" onClick={() => setStep("none")}>
+          <button onClick={() => setStep("none")}>
+            <X size={22} aria-hidden="true" />
             Vazgeç
           </button>
         )}
         {step === "none" && status === "on_site" && (
-          <button className="link" onClick={() => setStep("remaining")}>
-            Kalan süreyi güncelle
+          <button onClick={() => setStep("remaining")}>
+            <Clock size={22} aria-hidden="true" />
+            Kalan süre
           </button>
         )}
         {step === "none" && (
-          <button className="link" onClick={() => setStep("hold")}>
-            İşi ertele
+          <button onClick={() => setStep("hold")}>
+            <Pause size={22} aria-hidden="true" />
+            Ertele
           </button>
         )}
         {step === "none" && (
-          <button className="link" onClick={() => setStep("handover")}>
-            Başka ekibe devret
+          <button onClick={() => setStep("handover")}>
+            <ArrowLeftRight size={22} aria-hidden="true" />
+            Devret
           </button>
         )}
         {step === "none" && (
-          <button className="link danger" onClick={() => setStep("decline")}>
-            Bu işi yapamıyoruz
+          <button className="danger" onClick={() => setStep("decline")}>
+            <Ban size={22} aria-hidden="true" />
+            Yapamıyoruz
           </button>
         )}
+      </div>
       </div>
     </section>
   );
@@ -403,7 +426,7 @@ export function QueueScreen({ onSignOut }: { onSignOut: () => void }) {
         </p>
       )}
       {queue && (
-        <div className="shift">
+        <div className={`shift ${queue.team.onShift ? "on" : ""}`}>
           <div>
             <strong>{queue.team.onShift ? "Mesaideyiz" : "Mesai dışı"}</strong>
             <p className="muted">{queue.team.onShift ? "Yeni işler size atanabilir." : "Size yeni iş atanmaz."}</p>

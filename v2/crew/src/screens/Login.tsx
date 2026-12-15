@@ -34,11 +34,13 @@ export function Login({ notice, onSignedIn }: { notice: string; onSignedIn: () =
 
   return (
     <main className="screen login">
-      <div className="brand">
-        <span className="brand-mark" aria-hidden="true" />
-        KentBağ Ekip
-      </div>
-      <h1>Sıradaki işin burada.</h1>
+      <section className="signal-panel login-hero">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true" />
+          KentBağ Ekip
+        </div>
+        <h1>Sıradaki işin burada.</h1>
+      </section>
       {notice && <p className="agent-note">{notice}</p>}
       {forgot ? (
         <ForgotPassword api={api} initialEmail={email} onBack={() => setForgot(false)} />

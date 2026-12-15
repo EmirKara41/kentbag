@@ -3,6 +3,7 @@ import { api } from "../app.ts";
 import { pushAvailable } from "../../../shared/client/native.ts";
 import { Apply } from "./Apply.tsx";
 import { applyTextSize, savedTextSize, textSizes, type TextSize } from "../textSize.ts";
+import { ChevronLeft } from "lucide-react";
 
 export function Settings({ onBack, onSignOut, onPlaces }: { onBack: () => void; onSignOut: () => void; onPlaces: () => void }) {
   const [on, setOn] = useState(localStorage.getItem("kb.push") !== "off");
@@ -26,6 +27,7 @@ export function Settings({ onBack, onSignOut, onPlaces }: { onBack: () => void; 
     <main className="screen">
       <header className="spread">
         <button className="link" onClick={onBack}>
+          <ChevronLeft size={22} aria-hidden="true" />
           Geri
         </button>
         <h1 className="title">Ayarlar</h1>

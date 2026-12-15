@@ -6,6 +6,8 @@ import { onResume } from "../../../shared/client/native.ts";
 import { ContactList } from "../../../shared/client/Referral.tsx";
 import { Messages } from "../../../shared/client/Messages.tsx";
 import { capturePhoto, isNative, preparePhoto } from "../../../shared/client/native.ts";
+import { ChevronLeft } from "lucide-react";
+import { CategoryIcon, Plate } from "../../../shared/client/icons.tsx";
 
 /** Lets the citizen add one photo to a message: camera roll on the phone, a file in the browser. */
 async function pickPhoto(): Promise<string | null> {
@@ -146,15 +148,19 @@ export function RequestDetail({ id, onBack }: { id: string; onBack: () => void }
     <main className="screen">
       <header className="spread">
         <button className="link" onClick={onBack}>
+          <ChevronLeft size={22} aria-hidden="true" />
           Taleplerim
         </button>
-        <span className="muted num">{r?.reference}</span>
+        {r && <Plate>{r.reference}</Plate>}
       </header>
       {error && <p className="error">{error}</p>}
       {r && (
         <>
-          <section className="stack">
+          <section className="stack detail-head">
             <h1>
+              <span className="card-icon">
+                <CategoryIcon id={r.category} size={24} />
+              </span>
               {r.categoryName}
               {r.kind === "improvement" && <span className="tag">Öneri</span>}
             </h1>

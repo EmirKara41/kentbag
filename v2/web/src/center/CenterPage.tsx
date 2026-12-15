@@ -7,6 +7,7 @@ import { DelayFlag, DuplicateFlag, HoldFlag, MessageFlag, PhotoFlag, Priority, S
 import { NextStep } from "../components/NextStep.tsx";
 import { BulkBar } from "../components/BulkBar.tsx";
 import { PhoneIntake } from "../components/PhoneIntake.tsx";
+import { Plate } from "../../../shared/client/icons.tsx";
 
 type Filter = { key: string; label: string; match: (r: StaffRequest) => boolean; alert?: boolean; group: "attention" | "state" };
 const filters: Filter[] = [
@@ -130,7 +131,7 @@ export function CenterPage() {
                 <MessageFlag messages={r.messages} />
               </strong>
               <span className="meta">
-                {r.reference} · {r.address || "Haritada işaretli"}
+                <Plate small>{r.reference}</Plate> {r.address || "Haritada işaretli"}
               </span>
             </span>
             <span className="meta">

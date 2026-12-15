@@ -5,6 +5,8 @@ import { createDraftStore, validateReport, type ReportDraft, type ReportStart } 
 import { ContactList, type Contact } from "../../../shared/client/Referral.tsx";
 import { PickMap } from "../PickMap.tsx";
 import { capturePhoto, currentPosition, isNative, preparePhoto, type LocalPhoto } from "../../../shared/client/native.ts";
+import { X } from "lucide-react";
+import { CategoryIcon } from "../../../shared/client/icons.tsx";
 
 const drafts = createDraftStore(localStorage);
 const categoriesOf = (kind: RequestKind) => (Object.keys(categories) as CategoryId[]).filter((id) => categories[id].kind === kind);
@@ -177,6 +179,7 @@ export function Report({ start, onCancel, onSent }: { start?: ReportStart; onCan
     <main className="screen">
       <header className="spread">
         <button className="link" onClick={onCancel}>
+          <X size={20} aria-hidden="true" />
           Vazgeç
         </button>
         <h1 className="title">{improvement ? "Öneri gönder" : "Sorun bildir"}</h1>
@@ -196,6 +199,7 @@ export function Report({ start, onCancel, onSent }: { start?: ReportStart; onCan
         <div className="category-grid">
           {categoriesOf(kind).map((id) => (
             <button key={id} className="category" aria-pressed={draft.category === id} onClick={() => update({ category: id })}>
+              <CategoryIcon id={id} size={24} />
               {categories[id].name}
             </button>
           ))}

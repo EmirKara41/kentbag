@@ -3,6 +3,7 @@ import { oltuNeighborhoods } from "@kentbag/shared";
 import { api, placeName, type SavedPlace } from "../app.ts";
 import { PickMap } from "../PickMap.tsx";
 import { currentPosition } from "../../../shared/client/native.ts";
+import { ChevronLeft } from "lucide-react";
 
 const labels = ["home", "work"] as const;
 const hints = {
@@ -118,6 +119,7 @@ export function Places({ onBack }: { onBack: () => void }) {
     <main className="screen">
       <header className="spread">
         <button className="link" onClick={onBack}>
+          <ChevronLeft size={22} aria-hidden="true" />
           Geri
         </button>
         <h1 className="title">Yerlerim</h1>

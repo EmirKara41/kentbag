@@ -47,11 +47,13 @@ export function Login({ onSignedIn }: { onSignedIn: () => void }) {
 
   return (
     <main className="screen login">
-      <div className="brand">
-        <span className="brand-mark" aria-hidden="true" />
-        KentBağ
-      </div>
-      <h1>Mahallendeki sorunu bildir, ekibi yolda gör.</h1>
+      <section className="signal-panel login-hero">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true" />
+          KentBağ
+        </div>
+        <h1>Mahallendeki sorunu bildir, ekibi yolda gör.</h1>
+      </section>
       {mode === "forgot" ? (
         <ForgotPassword api={api} initialEmail={email} onBack={() => setMode("in")} />
       ) : (

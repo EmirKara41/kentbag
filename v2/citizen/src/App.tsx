@@ -8,6 +8,7 @@ import { Report } from "./screens/Report.tsx";
 import { RequestDetail } from "./screens/RequestDetail.tsx";
 import { Settings } from "./screens/Settings.tsx";
 import { enablePush } from "../../shared/client/native.ts";
+import { Camera, House, Settings as SettingsIcon } from "lucide-react";
 
 type View = { name: "home" } | { name: "report"; start?: ReportStart } | { name: "detail"; id: string } | { name: "settings" } | { name: "places" };
 
@@ -44,8 +45,9 @@ export function App() {
   if (signedIn === null) return <main className="splash muted">KentBağ açılıyor…</main>;
   if (!signedIn) return <Login onSignedIn={() => void check()} />;
 
+  const tabbed = view.name === "home" || view.name === "settings";
   return (
-    <div className="app">
+    <div className={`app ${tabbed ? "has-tabbar" : ""}`}>
       {view.name === "home" && (
         <Home onReport={(start) => setView({ name: "report", start })} onOpen={(id) => setView({ name: "detail", id })} onSettings={() => setView({ name: "settings" })} onPlaces={() => setView({ name: "places" })} />
       )}
@@ -62,6 +64,21 @@ export function App() {
             setView({ name: "home" });
           }}
         />
+      )}
+      {tabbed && (
+        <nav className="tabbar" aria-label="Ana bölümler">
+          <button aria-current={view.name === "home" ? "page" : undefined} onClick={() => setView({ name: "home" })}>
+            <House size={24} aria-hidden="true" />
+            Ana sayfa
+          </button>
+          <button className="tab-report" onClick={() => setView({ name: "report" })} aria-label="Sorun bildir">
+            <Camera size={28} aria-hidden="true" />
+          </button>
+          <button aria-current={view.name === "settings" ? "page" : undefined} onClick={() => setView({ name: "settings" })}>
+            <SettingsIcon size={24} aria-hidden="true" />
+            Ayarlar
+          </button>
+        </nav>
       )}
     </div>
   );

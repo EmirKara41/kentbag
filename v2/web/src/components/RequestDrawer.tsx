@@ -3,6 +3,7 @@ import { dateTime, holdReasons, institutions, isOpen, type InstitutionId } from 
 import { api, type StaffRequestDetail } from "../api.ts";
 import { AiNote, MapView, Priority, RouteStrip, Stars, StatusPill, Timeline } from "./parts.tsx";
 import { Messages } from "../../../shared/client/Messages.tsx";
+import { Plate } from "../../../shared/client/icons.tsx";
 
 /** "Not ours": the institution sends the request back to the center, which routes it by hand. */
 function SendBack({ detail, onDone }: { detail: StaffRequestDetail; onDone: () => void }) {
@@ -125,7 +126,7 @@ export function RequestDrawer({
   return (
     <aside className="drawer" role="dialog" aria-label="Talep ayrıntısı">
       <div className="spread">
-        <span className="muted num">{detail?.reference}</span>
+        {detail ? <Plate>{detail.reference}</Plate> : <span />}
         <button className="link" onClick={onClose}>
           Kapat
         </button>
