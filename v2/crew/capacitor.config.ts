@@ -4,6 +4,6 @@ const config: CapacitorConfig = {
   appName: "KentBağ Ekip",
   webDir: "dist",
   server: { androidScheme: "https" },
-  android: { allowMixedContent: false, backgroundColor: "#1d262b" },
+  android: { allowMixedContent: false, backgroundColor: "#183f96" },
 };
 export default config;
