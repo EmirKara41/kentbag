@@ -319,6 +319,11 @@ export function Home({
 
   const active = (requests ?? []).filter((r) => isOpen(r.status));
   const past = (requests ?? []).filter((r) => !isOpen(r.status));
+  // A long list buries the rest of the home screen: show the newest few and let the citizen open the rest.
+  const [allActive, setAllActive] = useState(false);
+  const [allPast, setAllPast] = useState(false);
+  const shownActive = allActive ? active : active.slice(0, 3);
+  const shownPast = allPast ? past : past.slice(0, 3);
 
   return (
     <main className="screen home">
@@ -353,10 +358,17 @@ export function Home({
       {requests === null && <p className="muted">Taleplerin yükleniyor…</p>}
       {active.length > 0 && (
         <section className="stack">
-          <h2>Taleplerim</h2>
-          {active.map((r) => (
+          <h2>
+            Taleplerim <span className="count num">{active.length}</span>
+          </h2>
+          {shownActive.map((r) => (
             <Card key={r.id} r={r} onOpen={onOpen} />
           ))}
+          {active.length > 3 && (
+            <button className="show-more" onClick={() => setAllActive((v) => !v)}>
+              {allActive ? "Daha az göster" : `Tümünü göster (${active.length})`}
+            </button>
+          )}
         </section>
       )}
 
@@ -367,9 +379,14 @@ export function Home({
       {past.length > 0 && (
         <section className="stack">
           <h2>Geçmiş</h2>
-          {past.map((r) => (
+          {shownPast.map((r) => (
             <Card key={r.id} r={r} onOpen={onOpen} />
           ))}
+          {past.length > 3 && (
+            <button className="show-more" onClick={() => setAllPast((v) => !v)}>
+              {allPast ? "Daha az göster" : `Tümünü göster (${past.length})`}
+            </button>
+          )}
         </section>
       )}
 

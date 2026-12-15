@@ -23,6 +23,7 @@ test("agent switch sends the new value", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => sessionStorage.setItem("kb.token", "t"));
   await page.reload();
+  await page.getByText("Yapay zekâ ajanı:").click();
   await page.getByRole("button", { name: "Ajan · Tüm sistem" }).click();
   await expect.poll(() => calls.find((c) => c.path === "/api/staff/agent" && c.method === "PUT")?.body).toEqual({ center: false });
 });

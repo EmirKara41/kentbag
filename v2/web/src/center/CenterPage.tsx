@@ -8,17 +8,18 @@ import { NextStep } from "../components/NextStep.tsx";
 import { BulkBar } from "../components/BulkBar.tsx";
 import { PhoneIntake } from "../components/PhoneIntake.tsx";
 
-const filters: { key: string; label: string; match: (r: StaffRequest) => boolean; alert?: boolean }[] = [
-  { key: "late", label: "Geciken", match: (r) => !!r.delay, alert: true },
-  { key: "sentBack", label: "Kurum geri gönderdi", match: (r) => !!r.sentBack && r.status === "received", alert: true },
-  { key: "replies", label: "Vatandaş yanıtı", match: (r) => !!r.messages?.awaitingReply },
-  { key: "duplicates", label: "Olası tekrar", match: (r) => !!r.duplicateHint },
-  { key: "received", label: "Onay bekleyen", match: (r) => r.status === "received" },
-  { key: "waiting", label: "Atama bekleyen", match: (r) => r.kind === "issue" && (r.status === "routed" || r.status === "returned" || r.status === "reopened") },
-  { key: "ideas", label: "Öneriler", match: (r) => r.kind === "improvement" && (r.status === "routed" || r.status === "planned") },
-  { key: "live", label: "Sahada", match: (r) => isLive(r.status as RequestStatus) },
-  { key: "resolved", label: "Çözülen", match: (r) => r.status === "resolved" },
-  { key: "referred", label: "Yetki dışı", match: (r) => r.status === "referred" },
+type Filter = { key: string; label: string; match: (r: StaffRequest) => boolean; alert?: boolean; group: "attention" | "state" };
+const filters: Filter[] = [
+  { key: "late", label: "Geciken", match: (r) => !!r.delay, alert: true, group: "attention" },
+  { key: "sentBack", label: "Kurum geri gönderdi", match: (r) => !!r.sentBack && r.status === "received", alert: true, group: "attention" },
+  { key: "received", label: "Onay bekleyen", match: (r) => r.status === "received", group: "attention" },
+  { key: "replies", label: "Vatandaş yanıtı", match: (r) => !!r.messages?.awaitingReply, group: "attention" },
+  { key: "duplicates", label: "Olası tekrar", match: (r) => !!r.duplicateHint, group: "attention" },
+  { key: "waiting", label: "Atama bekleyen", match: (r) => r.kind === "issue" && (r.status === "routed" || r.status === "returned" || r.status === "reopened"), group: "state" },
+  { key: "ideas", label: "Öneriler", match: (r) => r.kind === "improvement" && (r.status === "routed" || r.status === "planned"), group: "state" },
+  { key: "live", label: "Sahada", match: (r) => isLive(r.status as RequestStatus), group: "state" },
+  { key: "resolved", label: "Çözülen", match: (r) => r.status === "resolved", group: "state" },
+  { key: "referred", label: "Yetki dışı", match: (r) => r.status === "referred", group: "state" },
 ];
 
 export function CenterPage() {
@@ -53,52 +54,66 @@ export function CenterPage() {
 
   return (
     <main className="page">
-      <div className="spread">
+      <div className="page-head">
+        <h1>Bütün talepler</h1>
         <div className="row">
-          <h1>Bütün talepler</h1>
+          {settings && (
+            <details className="agent-menu">
+              <summary>
+                <span className={`agent-dot ${settings.center ? "on" : ""}`} aria-hidden="true" />
+                Yapay zekâ ajanı: <b>{settings.center ? `açık · ${institutionIds.filter((id) => settings.institutions[id]).length}/${institutionIds.length} kurum` : "kapalı"}</b>
+              </summary>
+              <div className="agent-pop switches" aria-label="Yapay zekâ ajanı">
+                <button className="switch" aria-pressed={settings.center} onClick={() => void update({ center: !settings.center })}>
+                  <b aria-hidden="true" />
+                  Ajan · Tüm sistem
+                </button>
+                {institutionIds.map((id) => (
+                  <button
+                    key={id}
+                    className="switch"
+                    aria-pressed={settings.center && settings.institutions[id]}
+                    disabled={!settings.center}
+                    onClick={() => void update({ institutions: { [id]: !settings.institutions[id] } })}
+                  >
+                    <b aria-hidden="true" />
+                    {institutions[id].name}
+                  </button>
+                ))}
+                <small className="muted">Açıkken ajan yeni talepleri kuruma ve ekibe kendisi yönlendirir.</small>
+              </div>
+            </details>
+          )}
           <button className="primary" onClick={() => setPhone(true)}>
             Telefonla gelen talep
           </button>
         </div>
-        {settings && (
-          <div className="switches" aria-label="Yapay zekâ ajanı">
-            <button className="switch" aria-pressed={settings.center} onClick={() => void update({ center: !settings.center })}>
-              <b aria-hidden="true" />
-              Ajan · Tüm sistem
-            </button>
-            {institutionIds.map((id) => (
-              <button
-                key={id}
-                className="switch"
-                aria-pressed={settings.center && settings.institutions[id]}
-                disabled={!settings.center}
-                onClick={() => void update({ institutions: { [id]: !settings.institutions[id] } })}
-              >
-                <b aria-hidden="true" />
-                {institutions[id].name}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
       {settings && !settings.center && (
         <p className="agent-note">Ajan kapalı. Yeni talepler "Onay bekleyen" listesinde durur; kurumu siz seçersiniz.</p>
       )}
-      <div className="counters">
-        {filters.map((f) => {
-          const count = data ? data.filter(f.match).length : null;
-          return (
-            <button
-              key={f.key}
-              className={`counter ${f.alert && count ? "alert" : ""}`}
-              aria-pressed={filter === f.key}
-              onClick={() => setFilter(filter === f.key ? null : f.key)}
-            >
-              <span className="muted">{f.label}</span>
-              <strong className="num">{count ?? "–"}</strong>
-            </button>
-          );
-        })}
+      <div className="filter-bar">
+        {(["attention", "state"] as const).map((group) => (
+          <div key={group} className="filter-group" role="group" aria-label={group === "attention" ? "Dikkat isteyenler" : "Duruma göre"}>
+            <span className="filter-title">{group === "attention" ? "Dikkat isteyen" : "Duruma göre"}</span>
+            {filters
+              .filter((f) => f.group === group)
+              .map((f) => {
+                const count = data ? data.filter(f.match).length : null;
+                return (
+                  <button
+                    key={f.key}
+                    className={`chip ${f.alert && count ? "alert" : ""} ${count === 0 ? "zero" : ""}`}
+                    aria-pressed={filter === f.key}
+                    onClick={() => setFilter(filter === f.key ? null : f.key)}
+                  >
+                    {f.label}
+                    <strong className="num">{count ?? "–"}</strong>
+                  </button>
+                );
+              })}
+          </div>
+        ))}
       </div>
       <input aria-label="Taleplerde ara" placeholder="Talep numarası, adres veya açıklama ara" value={query} onChange={(e) => setQuery(e.target.value)} />
       {error && <p className="error">{error}</p>}

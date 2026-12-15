@@ -14,17 +14,34 @@ import { MaintenancePage } from "./pages/MaintenancePage.tsx";
 import { ResetPassword } from "./pages/ResetPassword.tsx";
 import { institutions, type InstitutionId } from "@kentbag/shared";
 
-const tabs = [
-  { hash: "#ozet", label: "Özet" },
-  { hash: "", label: "Talepler" },
-  { hash: "#harita", label: "Harita" },
-  { hash: "#ariza", label: "Büyük arıza" },
-  { hash: "#bakim", label: "Bakım" },
-  { hash: "#duyurular", label: "Duyurular" },
-  { hash: "#personel", label: "Personel" },
-  { hash: "#raporlar", label: "Raporlar" },
-  { hash: "#kayit", label: "Kayıtlar" },
+/** Grouped by when they are used: the day's work, planning ahead, running the organisation. */
+const tabGroups = [
+  {
+    label: "Günlük iş",
+    tabs: [
+      { hash: "#ozet", label: "Özet" },
+      { hash: "", label: "Talepler" },
+      { hash: "#harita", label: "Harita" },
+      { hash: "#ariza", label: "Büyük arıza" },
+    ],
+  },
+  {
+    label: "Planlama",
+    tabs: [
+      { hash: "#bakim", label: "Bakım" },
+      { hash: "#duyurular", label: "Duyurular" },
+    ],
+  },
+  {
+    label: "Yönetim",
+    tabs: [
+      { hash: "#personel", label: "Personel" },
+      { hash: "#raporlar", label: "Raporlar" },
+      { hash: "#kayit", label: "Kayıtlar" },
+    ],
+  },
 ];
+const tabs = tabGroups.flatMap((g) => g.tabs);
 
 function useHash() {
   const [hash, setHash] = useState(location.hash);
@@ -77,25 +94,32 @@ function Panel() {
   return (
     <div className="shell">
       <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true" />
-          KentBağ
+        <div className="topbar-row">
+          <div className="brand">
+            <span className="brand-mark" aria-hidden="true" />
+            KentBağ
+            <span className="brand-scope">{me.role === "institution" ? institutions[me.institution as InstitutionId]?.name : "Oltu Belediyesi"}</span>
+          </div>
+          <div className="row account">
+            <span className="who">{me.name}</span>
+            <button className="link" onClick={signOut}>
+              Çıkış yap
+            </button>
+          </div>
         </div>
-        {(me.role === "center" || me.role === "institution") && (
+        {staff && (
           <nav className="tabs" aria-label="Bölümler">
-            {tabs.map((t) => (
-              <a key={t.hash} href={t.hash || "#"} aria-current={(hash === "#" ? "" : hash) === t.hash ? "page" : undefined}>
-                {t.label}
-              </a>
+            {tabGroups.map((g) => (
+              <div key={g.label} className="tab-group" role="group" aria-label={g.label}>
+                {g.tabs.map((t) => (
+                  <a key={t.hash} href={t.hash || "#"} aria-current={(hash === "#" ? "" : hash) === t.hash ? "page" : undefined}>
+                    {t.label}
+                  </a>
+                ))}
+              </div>
             ))}
           </nav>
         )}
-        <div className="row">
-          <span className="who">{me.name}</span>
-          <button className="link" onClick={signOut}>
-            Çıkış yap
-          </button>
-        </div>
       </header>
       {staff && hash === "#duyurular" && (
         <AnnouncementsPage author={me.role === "center" ? "Oltu Belediyesi" : institutions[me.institution as InstitutionId]?.name ?? "Kurum"} />
