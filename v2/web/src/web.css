@@ -249,3 +249,10 @@ table.data th { background: var(--civic-tint); color: var(--civic); }
 .plan-column li { display: grid; gap: 6px; padding: 8px; border-radius: var(--radius-s); background: var(--paper); }
 .plan-column li.moved { outline: 2px dashed var(--signal); }
 .plan-column li select { width: 100%; }
+
+/* A pile-up of reports: offer a major outage */
+.cluster-alerts { margin-bottom: 12px; }
+.cluster-alert { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 16px; border-radius: var(--radius-m); background: var(--signal-tint); border-left: 6px solid var(--signal); }
+.cluster-alert p { margin: 0; flex: 1 1 420px; }
+.unmerge summary { cursor: pointer; font-weight: 700; color: var(--civic); }
+.unmerge > div { margin-top: 8px; }

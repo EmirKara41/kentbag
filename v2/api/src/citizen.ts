@@ -7,10 +7,10 @@ import { categories, isOpen, waitNote, outsideServiceArea, referralContacts, ref
 import type { Context } from "./server.ts";
 import { handle } from "./server.ts";
 import { HttpError } from "./errors.ts";
-import { citizenView, getEvents, getRequest, insertEvent, photoLinker, rowToRequest, saveTransition } from "./requests.ts";
+import { citizenView, getEvents, getRequest, insertEvent, mergeInto, photoLinker, rowToRequest, saveTransition } from "./requests.ts";
 import { verifyPhotoUrl } from "./photos.ts";
 import { stripMetadata } from "./metadata.ts";
-import { noteDuplicate } from "./duplicates.ts";
+import { autoJoinTarget, noteDuplicate } from "./duplicates.ts";
 import { incidentInfo, joinIncident } from "./incidents.ts";
 import { distanceMeters, NEARBY_METERS } from "./nearby.ts";
 
@@ -39,6 +39,21 @@ const referenceFor = (id: string) => "KB-" + id.replace(/-/g, "").slice(0, 6).to
 
 export function citizenRoutes(ctx: Context): Router {
   const router = express.Router();
+
+  /** Joins a new report into the same problem reported just before nearby; staff can undo it from the panel. */
+  async function autoJoin(created: CitizenRequest) {
+    const targetId = await autoJoinTarget(ctx.db, created);
+    const target = targetId ? await getRequest(ctx.db, targetId) : null;
+    if (!target) return false;
+    await mergeInto(ctx, created.id, target, { role: "agent" });
+    // The target's institution may undo it; the note tells staff why it happened.
+    await ctx.db.query("UPDATE request SET institution_id=$2, agent_reason=$3 WHERE id=$1", [
+      created.id,
+      target.institution,
+      `Otomatik birleştirildi: aynı yerde (150 m içinde) son 24 saatte bildirilen ${target.reference} ile aynı sorun.`,
+    ]);
+    return true;
+  }
   const link = photoLinker(ctx.config);
   const lastRetry = new Map<string, number>();
   const locationCalls = new Map<string, number[]>();
@@ -247,7 +262,12 @@ export function citizenRoutes(ctx: Context): Router {
         console.error("Incident check failed", e);
         return false;
       });
-      if (!joined) {
+      // The same problem reported moments ago, a few steps away: join that job instead of sending a second crew.
+      const autoJoined = joined || ctx.autoJoin === false ? false : await autoJoin(created).catch((e) => {
+        console.error("Auto-join failed", e);
+        return false;
+      });
+      if (!joined && !autoJoined) {
         // Staff see a merge suggestion when the same problem was reported nearby shortly before.
         await noteDuplicate(ctx.db, created).catch((e) => console.error("Duplicate check failed", e));
         try {

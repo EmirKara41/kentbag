@@ -33,6 +33,7 @@ import type { Row } from "./db.ts";
 import { distanceMeters, NEARBY_METERS } from "./nearby.ts";
 import type { DuplicateHint } from "./duplicates.ts";
 import { hotspotsOf } from "./hotspots.ts";
+import { findClusters } from "./clusters.ts";
 
 /** Supporter and merged-request counts, joined onto request rows for staff lists. */
 const WITH_COUNTS = `SELECT r.*,
@@ -205,6 +206,32 @@ export function staffRoutes(ctx: Context): Router {
         inside: (q) => placeInQueue(q, r.id, teamId, 10_000),
       });
       res.json({ request: row(after) });
+    }),
+  );
+
+  /** Places where many reports of one kind arrived in the last hour: offered as a major outage to declare. */
+  router.get(
+    "/staff/clusters",
+    handle(async (req, res) => {
+      const user = await staff(req);
+      res.json({ clusters: await findClusters(ctx.db, ctx.now(), user.role === "institution" ? user.institution : null) });
+    }),
+  );
+
+  /** Undoes a merge (also an automatic one): the report becomes a problem of its own and is routed again. */
+  router.post(
+    "/staff/requests/:id/unmerge",
+    handle(async (req, res) => {
+      const user = await staff(req);
+      const { reason } = z.object({ reason: z.string().max(300) }).parse(req.body);
+      const r = await visible(user, String(req.params.id));
+      await saveTransition(ctx, r.id, { type: "unmerge", reason }, actor(user));
+      try {
+        await ctx.agent.processRequest(r.id);
+      } catch (error) {
+        console.error("Agent failed after unmerge", error);
+      }
+      res.json({ request: row((await getRequest(ctx.db, r.id))!) });
     }),
   );
 

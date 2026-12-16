@@ -44,3 +44,36 @@ export async function noteDuplicate(db: Db, r: CitizenRequest) {
   if (hint) await db.query("UPDATE request SET duplicate_hint=$2 WHERE id=$1", [r.id, JSON.stringify(hint)]);
   return hint;
 }
+
+/** Closer and fresher than a hint: the same problem for sure, so the new report joins without waiting for staff. */
+export const AUTO_JOIN_METERS = 150;
+export const AUTO_JOIN_HOURS = 24;
+
+/**
+ * The open request a brand-new report should join at once: same category, within 150 m, opened in the last
+ * 24 hours and still being worked on. The oldest such request wins, so a crowd of reports gathers on one job.
+ */
+export async function autoJoinTarget(db: Db, r: CitizenRequest): Promise<string | null> {
+  if (!r.point || r.kind !== "issue") return null;
+  const dLat = AUTO_JOIN_METERS / 111_000;
+  const dLng = dLat / Math.cos((r.point.lat * Math.PI) / 180);
+  const { rows } = await db.query(
+    `SELECT id, lat, lng FROM request
+     WHERE category=$1 AND id<>$2 AND kind='issue' AND created_at >= $3 AND created_at <= $4
+       AND status IN ('received','routed','assigned','en_route','on_site','reopened','returned')
+       AND lat BETWEEN $5 AND $6 AND lng BETWEEN $7 AND $8
+     ORDER BY created_at LIMIT 50`,
+    [
+      r.category,
+      r.id,
+      new Date(r.createdAt.getTime() - AUTO_JOIN_HOURS * 3_600_000),
+      r.createdAt,
+      r.point.lat - dLat,
+      r.point.lat + dLat,
+      r.point.lng - dLng,
+      r.point.lng + dLng,
+    ],
+  );
+  const hit = rows.find((x) => distanceMeters(r.point!, { lat: Number(x.lat), lng: Number(x.lng) }) <= AUTO_JOIN_METERS);
+  return hit ? (hit.id as string) : null;
+}

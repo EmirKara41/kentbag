@@ -7,6 +7,7 @@ import { DelayFlag, DuplicateFlag, HoldFlag, MessageFlag, PhotoFlag, Priority, S
 import { NextStep } from "../components/NextStep.tsx";
 import { BulkBar } from "../components/BulkBar.tsx";
 import { ShiftEditor, shiftSummary } from "../components/ShiftEditor.tsx";
+import { ClusterAlert } from "../components/ClusterAlert.tsx";
 
 const WAITING = ["routed", "returned", "reopened"];
 
@@ -154,6 +155,7 @@ export function InstitutionPage({ institution }: { institution: string }) {
 
   return (
     <main className="page institution-page">
+      <ClusterAlert />
       <div className="spread">
         <h1>{name}</h1>
         {settings && (

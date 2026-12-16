@@ -185,7 +185,7 @@ export function RequestDetail({ id, onBack }: { id: string; onBack: () => void }
             {r.relation === "following" && <p className="note">Bu sorunu başka bir vatandaş bildirdi; sen de etkilendiğin için takip ediyorsun.</p>}
             {r.mergedWith && (
               <p className="note">
-                Aynı sorun için açılmış {r.mergedWith} numaralı taleple birleştirildi. Ekip ikisini tek işte çözüyor; ilerlemeyi buradan izleyebilirsin.
+                Bu sorun daha önce {r.mergedWith} numarasıyla bildirilmiş; senin bildirimin ona eklendi. Ekip tek işte çözüyor; ilerlemeyi buradan izleyebilirsin.
               </p>
             )}
             {r.relation === "own" && r.othersAffected && !r.mergedWith && (

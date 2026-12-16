@@ -46,6 +46,8 @@ export type ServerOptions = {
   photoJudge?: PhotoJudge;
   /** Keeps work running after the response (Vercel waitUntil); without it the work is awaited. */
   defer?: (work: Promise<unknown>) => void;
+  /** Joins a new report into the same problem reported just before nearby (default on; most tests turn it off). */
+  autoJoin?: boolean;
   /** Enables one-tap demo login with this shared demo password. */
   demoPassword?: string;
 };

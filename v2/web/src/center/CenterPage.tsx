@@ -8,6 +8,7 @@ import { NextStep } from "../components/NextStep.tsx";
 import { BulkBar } from "../components/BulkBar.tsx";
 import { PhoneIntake } from "../components/PhoneIntake.tsx";
 import { Plate } from "../../../shared/client/icons.tsx";
+import { ClusterAlert } from "../components/ClusterAlert.tsx";
 
 type Filter = { key: string; label: string; match: (r: StaffRequest) => boolean; alert?: boolean; group: "attention" | "state" };
 const filters: Filter[] = [
@@ -55,6 +56,7 @@ export function CenterPage() {
 
   return (
     <main className="page">
+      <ClusterAlert />
       <div className="page-head">
         <h1>Bütün talepler</h1>
         <div className="row">

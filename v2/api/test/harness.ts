@@ -41,7 +41,7 @@ export async function startTestApi(options: Partial<ServerOptions> = {}) {
   await migrate(db, auth);
   await seedTeams(db);
   await seedDemo(db, auth, TEST_PASSWORD);
-  const server = createServer({ db, auth, config: { ...config, resetPage: "http://localhost:5173/sifre" }, photos: memoryPhotoStore(), ...options });
+  const server = createServer({ db, auth, config: { ...config, resetPage: "http://localhost:5173/sifre" }, photos: memoryPhotoStore(), autoJoin: false, ...options });
   const app: Express = server.app;
 
   async function login(email: string): Promise<Headers> {

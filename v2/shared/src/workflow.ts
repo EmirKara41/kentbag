@@ -23,7 +23,9 @@ export type Action =
   | { type: "merge"; into: string; reference: string }
   | { type: "refer"; message: string }
   /** An institution got a request that is not theirs: back to the center, with the reason. */
-  | { type: "send_back"; reason: string };
+  | { type: "send_back"; reason: string }
+  /** Staff undo a merge (also one the system made): the report is handled as a problem of its own again. */
+  | { type: "unmerge"; reason: string };
 
 export type Actor = {
   role: ActorRole;
@@ -59,6 +61,7 @@ const rules: Record<Action["type"], { from: RequestStatus[]; to: RequestStatus }
   merge: { from: ACTIVE, to: "merged" },
   refer: { from: ["received", "routed", "returned", "reopened", "assigned"], to: "referred" },
   send_back: { from: ["routed", "returned", "reopened", "assigned"], to: "received" },
+  unmerge: { from: ["merged"], to: "received" },
 };
 
 const forbid = (message = "Bu işlem için yetkiniz yok.") => new TransitionError("forbidden", message);
@@ -95,6 +98,9 @@ function authorize(req: CitizenRequest, action: Action, actor: Actor) {
       return;
     case "send_back":
       if (!ownInstitution) throw forbid();
+      return;
+    case "unmerge":
+      if (!(actor.role === "center" || ownInstitution)) throw forbid();
       return;
     case "depart":
     case "arrive":
@@ -245,6 +251,13 @@ export function applyTransition(
       body = "Talebin doğru kuruma yönlendirilmek üzere belediyeye geri gönderildi.";
       break;
     }
+    case "unmerge":
+      clearAssignment(next);
+      next.mergedInto = null;
+      next.institution = null;
+      next.agentReason = `Birleştirme geri alındı: ${text(action.reason, 5, "Gerekçe")}`;
+      body = "Talebin ayrı bir sorun olarak yeniden ele alınıyor.";
+      break;
     case "merge":
       if (action.into === req.id) throw invalid("Talep kendisiyle birleştirilemez.");
       clearAssignment(next);

@@ -89,6 +89,48 @@ function DuplicateSuggestion({ detail, refresh }: { detail: StaffRequestDetail; 
   );
 }
 
+/** Undo a merge: the chosen report becomes a problem of its own and is routed again. */
+function Unmerge({ targets, refresh }: { targets: { id: string; reference: string }[]; refresh: () => Promise<void> }) {
+  const [pick, setPick] = useState(targets[0]?.id ?? "");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function run() {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/staff/requests/${pick}/unmerge`, { body: { reason } });
+      setReason("");
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Geri alınamadı.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <details className="unmerge">
+      <summary>Birleştirmeyi geri al</summary>
+      <div className="stack tight">
+        {targets.length > 1 && (
+          <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Ayrılacak talep">
+            {targets.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.reference}
+              </option>
+            ))}
+          </select>
+        )}
+        <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Neden ayrı bir sorun? (en az 5 karakter)" aria-label="Gerekçe" />
+        <button disabled={busy || reason.trim().length < 5 || !pick} onClick={() => void run()}>
+          {targets.length > 1 ? "Seçili talebi ayır" : `${targets[0]?.reference} talebini ayır`}
+        </button>
+        {error && <p className="error">{error}</p>}
+      </div>
+    </details>
+  );
+}
+
 /** Side panel with everything about one request and a single "next step" area. */
 export function RequestDrawer({
   id,
@@ -193,6 +235,8 @@ export function RequestDrawer({
               {detail.supportCount > 0 && <>{detail.supportCount} vatandaş "Ben de etkileniyorum" dedi.</>}
             </p>
           )}
+          {detail.status === "merged" && <Unmerge targets={[{ id: detail.id, reference: detail.reference }]} refresh={refresh} />}
+          {(detail.merged?.length ?? 0) > 0 && <Unmerge targets={detail.merged} refresh={refresh} />}
           <section className="next panel stack">{nextStep(detail, refresh)}</section>
           {role === "institution" && ["routed", "returned", "reopened", "assigned"].includes(detail.status) && (
             <SendBack

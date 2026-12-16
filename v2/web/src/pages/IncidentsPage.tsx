@@ -5,6 +5,7 @@ import { usePolling } from "../components/hooks.ts";
 import { AreaPicker, radii, type Area } from "../components/AreaPicker.tsx";
 import { RequestDrawer } from "../components/RequestDrawer.tsx";
 import { NextStep } from "../components/NextStep.tsx";
+import { INCIDENT_DRAFT_KEY, type IncidentDraft } from "../components/ClusterAlert.tsx";
 
 type Incident = {
   id: string;
@@ -30,11 +31,21 @@ export function IncidentsPage({ role, institution }: { role: "center" | "institu
   const issueKinds = (Object.keys(categories) as CategoryId[]).filter(
     (id) => categories[id].kind === "issue" && (role === "center" || categories[id].institution === institution),
   );
-  const [category, setCategory] = useState<CategoryId>(issueKinds[0]);
-  const [title, setTitle] = useState("");
-  const [note, setNote] = useState("");
-  const [center, setCenter] = useState<Area["point"] | null>(null);
-  const [radius, setRadius] = useState<Area["radiusMeters"]>(500);
+  // Filled in when staff came here from a "many reports here" alert.
+  const [draft] = useState<IncidentDraft | null>(() => {
+    try {
+      const d = JSON.parse(sessionStorage.getItem(INCIDENT_DRAFT_KEY) ?? "null") as IncidentDraft | null;
+      sessionStorage.removeItem(INCIDENT_DRAFT_KEY);
+      return d && issueKinds.includes(d.category as CategoryId) ? d : null;
+    } catch {
+      return null;
+    }
+  });
+  const [category, setCategory] = useState<CategoryId>((draft?.category as CategoryId) ?? issueKinds[0]);
+  const [title, setTitle] = useState(draft?.title ?? "");
+  const [note, setNote] = useState(draft?.note ?? "");
+  const [center, setCenter] = useState<Area["point"] | null>(draft?.point ?? null);
+  const [radius, setRadius] = useState<Area["radiusMeters"]>(draft?.radiusMeters ?? 500);
   const [hours, setHours] = useState(6);
   const [teams, setTeams] = useState<TeamBoard[]>([]);
   const [teamId, setTeamId] = useState("");
