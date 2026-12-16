@@ -256,3 +256,6 @@ table.data th { background: var(--civic-tint); color: var(--civic); }
 .cluster-alert p { margin: 0; flex: 1 1 420px; }
 .unmerge summary { cursor: pointer; font-weight: 700; color: var(--civic); }
 .unmerge > div { margin-top: 8px; }
+
+/* "Hesap oluştur" on the sign-in page */
+.signup-go { width: 100%; background: var(--surface); border: 1.5px dashed var(--civic); color: var(--civic); font-weight: 700; }

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Building2, ArrowUpRight } from "lucide-react";
 import { api, session } from "./api.ts";
+import { PanelSignUp } from "./components/PanelSignUp.tsx";
 
 type DemoAccount = { key: string; label: string; role: string; app: string };
 
@@ -11,6 +12,7 @@ export function Login({ onSignedIn }: { onSignedIn: () => void }) {
   const [busy, setBusy] = useState(false);
   const [demo, setDemo] = useState<DemoAccount[]>([]);
   const [forgot, setForgot] = useState<"no" | "form" | "sent">("no");
+  const [signUp, setSignUp] = useState(false);
 
   async function requestReset(e: FormEvent) {
     e.preventDefault();
@@ -94,7 +96,9 @@ export function Login({ onSignedIn }: { onSignedIn: () => void }) {
           </div>
         )}
       <section className="panel stack login-box">
-        {forgot !== "no" ? (
+        {signUp ? (
+          <PanelSignUp onBack={() => setSignUp(false)} />
+        ) : forgot !== "no" ? (
           <form className="stack" onSubmit={(e) => void requestReset(e)}>
             <h2>Şifremi unuttum</h2>
             {forgot === "sent" ? (
@@ -132,6 +136,9 @@ export function Login({ onSignedIn }: { onSignedIn: () => void }) {
           </button>
           <button type="button" className="link" onClick={() => setForgot("form")}>
             Şifremi unuttum
+          </button>
+          <button type="button" className="signup-go" onClick={() => setSignUp(true)}>
+            Hesabın yok mu? Hesap oluştur
           </button>
           <small>Her hesap tek bir role sahiptir: belediye merkezi, kurum veya saha ekibi. Saha ekipleri Android uygulamasını kullanır.</small>
         </form>

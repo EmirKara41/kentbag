@@ -289,4 +289,25 @@ CREATE TABLE IF NOT EXISTS monthly_report (
 );
 `,
   },
+  {
+    name: "012_panel_applications",
+    sql: `
+-- Someone asks for a web panel account (center or institution staff) from the sign-in page.
+-- The account exists at once but opens nothing until the center approves the request.
+CREATE TABLE IF NOT EXISTS panel_application (
+  id uuid PRIMARY KEY,
+  user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  role text NOT NULL CHECK (role IN ('center','institution')),
+  institution_id text,
+  phone text NOT NULL DEFAULT '',
+  note text NOT NULL DEFAULT '',
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  decision_note text,
+  decided_by text,
+  decided_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS panel_application_pending ON panel_application(user_id) WHERE status = 'pending';
+`,
+  },
 ];

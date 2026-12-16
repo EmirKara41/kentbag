@@ -59,6 +59,45 @@ export function App() {
   return <Panel />;
 }
 
+/** A signed-in account without panel rights: where its panel request stands, if it made one. */
+function PanelWaiting() {
+  const [app, setApp] = useState<{ status: "pending" | "approved" | "rejected"; roleLabel: string; institutionName: string | null; decisionNote: string | null } | null | undefined>(undefined);
+  useEffect(() => {
+    api<{ application: typeof app }>("/api/panel-applications/mine")
+      .then((r) => setApp(r.application))
+      .catch(() => setApp(null));
+  }, []);
+  if (app === undefined) return <p className="muted">Yükleniyor…</p>;
+  if (!app)
+    return (
+      <>
+        <h1>Bu hesap web paneline giremez</h1>
+        <p>Vatandaş hesapları sorun bildirmek için KentBağ Android uygulamasını kullanır. Personelsen giriş ekranından “Hesap oluştur” ile başvur.</p>
+      </>
+    );
+  const where = app.institutionName ?? app.roleLabel;
+  if (app.status === "pending")
+    return (
+      <>
+        <h1>Başvurun onay bekliyor</h1>
+        <p>{where} hesabın için başvurun belediye merkezine ulaştı. Onaylandığında bu e-posta ve şifreyle yeniden giriş yap.</p>
+      </>
+    );
+  if (app.status === "rejected")
+    return (
+      <>
+        <h1>Başvurun onaylanmadı</h1>
+        <p>{app.decisionNote ? `Belediye merkezinin notu: ${app.decisionNote}` : "Ayrıntı için belediye merkeziyle görüş."}</p>
+      </>
+    );
+  return (
+    <>
+      <h1>Başvurun onaylandı</h1>
+      <p>Panele girmek için çıkış yapıp yeniden giriş yap.</p>
+    </>
+  );
+}
+
 function Panel() {
   const hash = useHash();
   const [me, setMe] = useState<Me | null>(null);
@@ -137,12 +176,14 @@ function Panel() {
       {(me.role === "crew" || me.role === "citizen") && (
         <main className="center-screen">
           <div className="panel stack narrow">
-            <h1>Bu hesap web paneline giremez</h1>
-            <p>
-              {me.role === "crew"
-                ? "Saha ekipleri işlerini KentBağ Ekip Android uygulamasından yürütür."
-                : "Vatandaş hesapları sorun bildirmek için KentBağ Android uygulamasını kullanır."}
-            </p>
+            {me.role === "citizen" ? (
+              <PanelWaiting />
+            ) : (
+              <>
+                <h1>Bu hesap web paneline giremez</h1>
+                <p>Saha ekipleri işlerini KentBağ Ekip Android uygulamasından yürütür.</p>
+              </>
+            )}
             <button onClick={signOut}>Başka hesapla gir</button>
           </div>
         </main>

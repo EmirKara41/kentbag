@@ -219,6 +219,107 @@ export function peopleRoutes(ctx: Context): Router {
       }),
     );
 
+  // --- Web panel accounts asked for from the sign-in page; the center decides ---------------
+
+  function panelRow(r: Record<string, any>) {
+    return {
+      id: r.id,
+      name: r.name,
+      email: r.email,
+      phone: r.phone,
+      note: r.note,
+      role: r.role as "center" | "institution",
+      roleLabel: roleLabel[r.role as keyof typeof roleLabel],
+      institution: r.institution_id,
+      institutionName: r.institution_id ? institutions[r.institution_id as InstitutionId]?.name : null,
+      status: r.status as "pending" | "approved" | "rejected",
+      decisionNote: r.decision_note,
+      decidedAt: r.decided_at,
+      createdAt: r.created_at,
+    };
+  }
+  const PANEL_SELECT = `SELECT a.*, u.name, u.email FROM panel_application a JOIN "user" u ON u.id=a.user_id`;
+
+  /** Creates the account and a pending request for panel access. Nothing opens until the center approves. */
+  router.post(
+    "/panel-applications",
+    handle(async (req, res) => {
+      const input = z
+        .object({
+          name: z.string().trim().min(2).max(80),
+          email: z.email().transform((e) => e.trim().toLowerCase()),
+          password: z.string().min(8, "Şifre en az 8 karakter olmalı.").max(128),
+          role: z.enum(["center", "institution"]),
+          institution: institutionEnum.optional(),
+          phone: z.string().trim().min(10, "Telefon numarasını yaz.").max(20),
+          note: z.string().trim().max(500).default(""),
+        })
+        .parse(req.body);
+      if (input.role === "institution" && !input.institution) throw new HttpError(400, "Kurum seç.");
+      if ((await ctx.db.query(`SELECT 1 FROM "user" WHERE lower(email)=$1`, [input.email])).rows.length)
+        throw new HttpError(409, "Bu e-postayla zaten bir hesap var. Giriş yap ya da “Şifremi unuttum” ile şifreni yenile.");
+      const created = await ctx.auth.api.signUpEmail({ body: { name: input.name, email: input.email, password: input.password } });
+      const userId = created.user.id;
+      // Sign-up opened a session; the person signs in after approval.
+      await signOutEverywhere(ctx.db, userId);
+      const id = randomUUID();
+      await ctx.db.query(
+        `INSERT INTO panel_application (id, user_id, role, institution_id, phone, note, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [id, userId, input.role, input.role === "institution" ? input.institution : null, input.phone, input.note, ctx.now()],
+      );
+      res.status(201).json({ application: panelRow((await ctx.db.query(`${PANEL_SELECT} WHERE a.id=$1`, [id])).rows[0]) });
+    }),
+  );
+
+  /** For someone signed in without panel rights: where their request stands. */
+  router.get(
+    "/panel-applications/mine",
+    handle(async (req, res) => {
+      const user = await ctx.access.requireUser(req);
+      const { rows } = await ctx.db.query(`${PANEL_SELECT} WHERE a.user_id=$1 ORDER BY a.created_at DESC LIMIT 1`, [user.userId]);
+      res.json({ application: rows[0] ? panelRow(rows[0]) : null });
+    }),
+  );
+
+  router.get(
+    "/staff/panel-applications",
+    handle(async (req, res) => {
+      await ctx.access.requireRole(req, "center");
+      const { rows } = await ctx.db.query(`${PANEL_SELECT} ORDER BY (a.status='pending') DESC, a.created_at DESC LIMIT 200`);
+      res.json({ applications: rows.map(panelRow) });
+    }),
+  );
+
+  for (const decision of ["approve", "reject"] as const)
+    router.post(
+      `/staff/panel-applications/:id/${decision}`,
+      handle(async (req, res) => {
+        const user = await ctx.access.requireRole(req, "center");
+        const { note } = z.object({ note: z.string().trim().max(500).default("") }).parse(req.body ?? {});
+        if (decision === "reject" && note.length < 5) throw new HttpError(400, "Ret gerekçesi yaz (en az 5 karakter).");
+        const id = String(req.params.id);
+        await ctx.db.tx(async (q) => {
+          const app = (await q.query("SELECT * FROM panel_application WHERE id=$1 FOR UPDATE", [id])).rows[0];
+          if (!app) throw new HttpError(404, "Başvuru bulunamadı.");
+          if (app.status !== "pending") throw new HttpError(409, "Bu başvuru zaten sonuçlandı.");
+          if (decision === "approve") {
+            if ((await q.query("SELECT 1 FROM staff WHERE user_id=$1", [app.user_id])).rows.length) throw new HttpError(409, "Bu kişi zaten personel.");
+            await q.query(`INSERT INTO staff (user_id, role, institution_id, team_id) VALUES ($1,$2,$3,NULL)`, [app.user_id, app.role, app.institution_id]);
+          }
+          await q.query(`UPDATE panel_application SET status=$2, decision_note=$3, decided_by=$4, decided_at=$5 WHERE id=$1`, [
+            id,
+            decision === "approve" ? "approved" : "rejected",
+            note || null,
+            user.userId,
+            ctx.now(),
+          ]);
+          // Any session opened before approval was a citizen one; the person signs in again with panel rights.
+          await signOutEverywhere(q, app.user_id);
+        });
+        res.json({ application: panelRow((await ctx.db.query(`${PANEL_SELECT} WHERE a.id=$1`, [id])).rows[0]) });
+      }),
+    );
+
   // --- Forgot password: the apps do not know the web address, so the server picks the page ---
 
   router.post(
