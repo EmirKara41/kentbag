@@ -152,7 +152,7 @@ export function InstitutionPage({ institution }: { institution: string }) {
   );
 
   return (
-    <main className="page">
+    <main className="page institution-page">
       <div className="spread">
         <h1>{name}</h1>
         {settings && (
@@ -170,6 +170,12 @@ export function InstitutionPage({ institution }: { institution: string }) {
       </div>
       {settings && !agentOn && <p className="agent-note">Ajan kapalı. Gelen işleri aşağıdan ekiplere siz atarsınız.</p>}
       {(requests.error || teams.error) && <p className="error">{requests.error || teams.error}</p>}
+      <div className="institution-stats">
+        <div><small>Atama bekleyen</small><strong>{requests.data ? waiting.length : "—"}</strong></div>
+        <div><small>İyileştirme önerileri</small><strong>{requests.data ? ideas.length : "—"}</strong></div>
+        <div><small>Mesaideki ekipler</small><strong>{teams.data?.filter(t => t.active && t.onShift).length ?? "—"}</strong></div>
+        <div><small>Toplam ekip</small><strong>{teams.data?.length ?? "—"}</strong></div>
+      </div>
       <div className="board">
         <section className="waiting">
           <h2>Atama bekleyen ({waiting.length})</h2>

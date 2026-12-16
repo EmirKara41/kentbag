@@ -4,7 +4,7 @@ import { api, placeName, type Announcement, type CitizenView, type NearbyProblem
 import { etaLine } from "../../../shared/client/RouteStrip.tsx";
 import { currentPosition, onResume } from "../../../shared/client/native.ts";
 import type { ReportStart } from "../report.ts";
-import { Camera, ChevronRight, Lightbulb, MapPin, Plus, Settings as SettingsIcon } from "lucide-react";
+import { ArrowUpRight, ChevronRight, FileText, Lightbulb, MapPin, Megaphone, UserRound } from "lucide-react";
 import { CategoryIcon, Plate } from "../../../shared/client/icons.tsx";
 
 const quick = (Object.keys(categories) as CategoryId[]).filter((id) => categories[id].kind === "issue");
@@ -281,11 +281,15 @@ function MonthlySurvey() {
 const surveyWords = ["", "Hiç memnun değilim", "Memnun değilim", "İdare eder", "Memnunum", "Çok memnunum"];
 
 export function Home({
+  signedIn,
+  onNearby,
   onReport,
   onOpen,
   onSettings,
   onPlaces,
 }: {
+  signedIn: boolean;
+  onNearby: () => void;
   onReport: (start?: ReportStart) => void;
   onOpen: (id: string) => void;
   onSettings: () => void;
@@ -314,6 +318,7 @@ export function Home({
   }, []);
 
   useEffect(() => {
+    if (!signedIn) return;
     void load();
     const timer = setInterval(() => void load(), 20_000);
     const stop = onResume(() => void load());
@@ -321,7 +326,7 @@ export function Home({
       clearInterval(timer);
       stop();
     };
-  }, [load]);
+  }, [load, signedIn]);
 
   const active = (requests ?? []).filter((r) => isOpen(r.status));
   const past = (requests ?? []).filter((r) => !isOpen(r.status));
@@ -338,40 +343,36 @@ export function Home({
           <span className="brand-mark" aria-hidden="true" />
           KentBağ
         </div>
-        <button className="icon-button" onClick={onSettings} aria-label="Ayarlar">
-          <SettingsIcon size={22} aria-hidden="true" />
+        <button className="icon-button" onClick={onSettings} aria-label="Hesabım">
+          <UserRound size={21} aria-hidden="true" />
         </button>
       </header>
-
-      <section className="signal-panel" aria-labelledby="report-title">
-        <span className="hero-place">
-          <MapPin size={16} aria-hidden="true" />
-          {places?.find((p) => p.label === "home")?.neighborhood ? `${places.find((p) => p.label === "home")!.neighborhood} Mah.` : "Oltu"}
-        </span>
-        <h1 id="report-title">Ne gördün?</h1>
-        <p>Fotoğrafını çek, yerini işaretle. Ekip yola çıkınca buradan görürsün.</p>
-        <div className="quick" role="group" aria-label="Sorunun türü">
+      <section className="city-cover" aria-labelledby="home-place">
+        <small>YAŞADIĞIN YER</small>
+        <h1 id="home-place">{places?.find((p) => p.label === "home")?.neighborhood ?? "Oltu"} · Erzurum</h1>
+      </section>
+      <div className="report-entry-pair">
+        <button onClick={() => onReport()}><Megaphone /><ArrowUpRight /><strong>Sorun bildir</strong></button>
+        <button onClick={() => onReport({ kind: "improvement" })}><Lightbulb /><ArrowUpRight /><strong>Öneri paylaş</strong></button>
+      </div>
+      <section>
+        <h2>Hızlı bildirim</h2>
+        <div className="services" role="group" aria-label="Sorunun türü">
           {quick.map((id) => (
-            <button key={id} onClick={() => onReport({ category: id })}>
-              <CategoryIcon id={id} size={24} />
-              {categories[id].name}
+            <button key={id} aria-label={categories[id].name} onClick={() => onReport({ category: id })}>
+              <span><CategoryIcon id={id} size={23} /></span>
+              {({ electricity: "Elektrik", water: "Su", waste: "Temizlik" } as Partial<Record<CategoryId, string>>)[id] ?? categories[id].name}
             </button>
           ))}
-          <button onClick={() => onReport()}>
-            <Plus size={24} aria-hidden="true" />
-            Başka bir sorun
-          </button>
         </div>
-        <button className="report-go" onClick={() => onReport()}>
-          <Camera size={24} aria-hidden="true" />
-          Sorun bildir
-        </button>
       </section>
-
-      <Notices notices={notices} places={places} onPlaces={onPlaces} />
+      {signedIn && places !== null ? <AroundMe places={places} onOpen={onOpen} onJoined={() => void load()} /> :
+        !signedIn && <button className="nearby-entry" onClick={onNearby}><span><strong>Yakınımdaki sorunlar</strong><small>Mevcut bir bildirime katıl →</small></span><MapPin /></button>}
+      {!signedIn && <section><h2>Kayıtlarım</h2><button className="records-entry" onClick={onNearby}><FileText /><span><strong>Taleplerini takip et</strong><small>Giriş yaparak güncellemeleri gör.</small></span><b>Giriş yap</b></button></section>}
+      {signedIn && <Notices notices={notices} places={places} onPlaces={onPlaces} />}
 
       {error && <p className="error">{error}</p>}
-      {requests === null && <p className="muted">Taleplerin yükleniyor…</p>}
+      {signedIn && requests === null && <p className="muted">Taleplerin yükleniyor…</p>}
       {active.length > 0 && (
         <section className="stack">
           <h2>
@@ -388,9 +389,9 @@ export function Home({
         </section>
       )}
 
-      {places !== null && <AroundMe places={places} onOpen={onOpen} onJoined={() => void load()} />}
 
-      <MonthlySurvey />
+
+      {signedIn && <MonthlySurvey />}
 
       {past.length > 0 && (
         <section className="stack">
@@ -406,14 +407,7 @@ export function Home({
         </section>
       )}
 
-      <button className="idea" onClick={() => onReport({ kind: "improvement" })}>
-        <Lightbulb size={22} aria-hidden="true" />
-        <span>
-          <strong>Mahallen için bir önerin mi var?</strong>
-          <small>Aydınlatma, kaldırım, park: belediyeye ilet.</small>
-        </span>
-        <ChevronRight size={20} aria-hidden="true" />
-      </button>
+
     </main>
   );
 }

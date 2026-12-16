@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { BarChart3, ClipboardList, LayoutDashboard, MapPin, Megaphone, ScrollText, Siren, Users, Wrench } from "lucide-react";
 import { api, session, type Me } from "./api.ts";
 import { Login } from "./Login.tsx";
 import { CenterPage } from "./center/CenterPage.tsx";
@@ -19,25 +20,25 @@ const tabGroups = [
   {
     label: "Günlük iş",
     tabs: [
-      { hash: "#ozet", label: "Özet" },
-      { hash: "", label: "Talepler" },
-      { hash: "#harita", label: "Harita" },
-      { hash: "#ariza", label: "Büyük arıza" },
+      { hash: "#ozet", label: "Özet", icon: LayoutDashboard },
+      { hash: "", label: "Talepler", icon: ClipboardList },
+      { hash: "#harita", label: "Harita", icon: MapPin },
+      { hash: "#ariza", label: "Büyük arıza", icon: Siren },
     ],
   },
   {
     label: "Planlama",
     tabs: [
-      { hash: "#bakim", label: "Bakım" },
-      { hash: "#duyurular", label: "Duyurular" },
+      { hash: "#bakim", label: "Bakım", icon: Wrench },
+      { hash: "#duyurular", label: "Duyurular", icon: Megaphone },
     ],
   },
   {
     label: "Yönetim",
     tabs: [
-      { hash: "#personel", label: "Personel" },
-      { hash: "#raporlar", label: "Raporlar" },
-      { hash: "#kayit", label: "Kayıtlar" },
+      { hash: "#personel", label: "Personel", icon: Users },
+      { hash: "#raporlar", label: "Raporlar", icon: BarChart3 },
+      { hash: "#kayit", label: "Kayıtlar", icon: ScrollText },
     ],
   },
 ];
@@ -113,7 +114,7 @@ function Panel() {
               <div key={g.label} className="tab-group" role="group" aria-label={g.label}>
                 {g.tabs.map((t) => (
                   <a key={t.hash} href={t.hash || "#"} aria-current={(hash === "#" ? "" : hash) === t.hash ? "page" : undefined}>
-                    {t.label}
+                    <t.icon size={17} aria-hidden="true" />{t.label}
                   </a>
                 ))}
               </div>

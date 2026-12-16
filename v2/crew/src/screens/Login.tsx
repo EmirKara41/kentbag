@@ -33,14 +33,14 @@ export function Login({ notice, onSignedIn }: { notice: string; onSignedIn: () =
   }
 
   return (
-    <main className="screen login">
+    <main className="screen login crew-login">
       <section className="signal-panel login-hero">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true" />
-          KentBağ Ekip
+          KentBağ <small className="field-label">Saha</small>
         </div>
-        <h1>Sıradaki işin burada.</h1>
       </section>
+      <div><h1>Saha girişi</h1><p className="muted">Ekibine atanan görevleri görmek için giriş yap.</p></div>
       {notice && <p className="agent-note">{notice}</p>}
       {forgot ? (
         <ForgotPassword api={api} initialEmail={email} onBack={() => setForgot(false)} />
@@ -62,7 +62,7 @@ export function Login({ notice, onSignedIn }: { notice: string; onSignedIn: () =
         </label>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary big" disabled={busy}>
-          {busy ? "Bekle…" : "Giriş yap"}
+          {busy ? "Bekle…" : "Çalışma alanına gir"}
         </button>
         <button type="button" className="link" onClick={() => setForgot(true)}>
           Şifremi unuttum

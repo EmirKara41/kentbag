@@ -1,0 +1,61 @@
+body { background: #dce6f5; }
+.app, .screen.login { max-width: 560px; margin-inline: auto; background: var(--paper); }
+.screen { grid-template-columns: minmax(0,1fr); }
+.screen.home { --edge: clamp(16px,5vw,24px); padding-inline: var(--edge); gap: 23px; }
+.home > header, .crew > header { position: relative; top: auto; margin-inline: calc(0px - var(--edge,16px)); border: 0; padding-inline: var(--edge,16px); }
+.home > header { background: var(--kent-sky); z-index: 1; }
+.brand { font-size: 1.25rem; letter-spacing: -.05em; }
+.home .icon-button { border: 0; background: #ffffffe0; color: var(--civic); }
+.city-cover {
+  margin: -23px calc(0px - var(--edge)) 0; padding: 12px var(--edge) min(36vw,190px);
+  background: var(--kent-sky) var(--kent-city) center bottom / 100% auto no-repeat;
+}
+.city-cover small, .field-summary small { font-size: .65rem; font-weight: 800; letter-spacing: .13em; }
+.city-cover h1 { font-size: 1.42rem; margin-top: 4px; }
+.report-entry-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: -52px; }
+.report-entry-pair button {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; justify-items: start;
+  text-align: left; padding: 16px; border: 0; border-radius: 20px; background: var(--civic); color: white; box-shadow: 0 6px 14px #254ac824;
+}
+.report-entry-pair button + button { background: #ffda81; color: #402a13; box-shadow: 0 6px 14px #a7782317; }
+.report-entry-pair button > svg:nth-child(2) { width: 19px; }
+.report-entry-pair strong { grid-column: 1 / -1; margin-top: 8px; font-weight: 800; font-size: clamp(.95rem,4.5vw,1.2rem); letter-spacing: -.04em; }
+.services { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 3px; margin-top: 12px; }
+.services button { display: grid; gap: 7px; justify-items: center; padding: 0; border: 0; background: transparent; font-size: .73rem; }
+.services span { display: grid; place-items: center; width: min(14vw,58px); aspect-ratio: 1; border-radius: 34%; background: #fff4dc; color: #926000; }
+.services button:nth-child(2) span { background: #e9f3ff; color: #116ab0; }
+.services button:nth-child(3) span { background: #e9f5ef; color: #19704a; }
+.services button:nth-child(4) span { background: #ffefe6; color: #994722; }
+.services button:nth-child(5) span { background: #eeedff; color: #595797; }
+.nearby-entry, .home .around {
+  background: linear-gradient(95deg,#e2ecff 49%,#e2ecff99 74%,transparent),url("./streets.svg") right center / auto 100% no-repeat #e2ecff;
+  border: 0; border-radius: 18px; padding: 17px; text-align: left;
+}
+.nearby-entry, .records-entry { display: flex; justify-content: space-between; }
+.nearby-entry svg, .records-entry svg { color: var(--civic); }
+.nearby-entry small, .records-entry small { display: block; font-size: .76rem; }
+.nearby-entry small { color: var(--civic); margin-top: 4px; }
+.records-entry { width: 100%; margin-top: 12px; padding: 14px; border-radius: 18px; text-align: left; }
+.records-entry span { flex: 1; font-size: .9rem; }
+.records-entry b { padding: 10px; background: var(--civic-tint); color: var(--civic); font-size: .8rem; border-radius: 12px; }
+.tabbar .tab-report { align-self: center; background: var(--civic); color: white; width: 48px; height: 48px; min-height: 48px; border-radius: 17px; margin-top: -14px; box-shadow: 0 5px 12px #2356d933; }
+.screen.login { --edge: clamp(18px,6vw,30px); padding: 0 var(--edge) 28px; gap: 20px; align-content: start; background: white; }
+.screen.login .login-hero {
+  position: relative; margin: 0 calc(0px - var(--edge)) 15px; border-radius: 0;
+  padding: calc(20px + env(safe-area-inset-top)) var(--edge) min(36vw,178px); color: var(--ink);
+  background: var(--kent-sky) var(--kent-city) center bottom / 100% auto no-repeat; box-shadow: none;
+}
+.login-hero::after { content: ""; position: absolute; inset: auto 0 -1px; height: 18px; background: white; border-radius: 22px 22px 0 0; }
+.crew-login .login-hero::before { content: ""; position: absolute; right: 8%; bottom: -7px; z-index: 1; width: 46%; height: 46%; background: url("./arac.svg") bottom right / contain no-repeat; }
+.field-label { color: var(--ink); background: #ffbf42; border-radius: 7px; padding: 4px 8px; font-size: .78rem; letter-spacing: 0; }
+.login.crew-login .brand-mark { background-color: #ffbf42; }
+.screen.login h1 { font-size: 1.95rem; margin-bottom: 6px; }
+.screen.login .back-home { justify-self: start; }
+.login.crew-login button.primary { background: #14294e; border-color: #14294e; }
+.crew > header, .field-summary { background-color: #14294e; color: white; }
+.crew > header .link { color: white; }
+.field-summary { padding: 20px 46% 20px 20px; border-radius: 20px; background-image: url("./arac.svg"); background-size: 44% auto; background-repeat: no-repeat; background-position: 96% center; }
+.field-summary small { color: #ffcf68; }
+.field-summary h1 { margin: 4px 0; }
+.field-summary span { font-size: .85rem; }
+.crew button.go.huge { box-shadow: 0 6px 15px #bb84372d; }

@@ -415,6 +415,7 @@ export function QueueScreen({ onSignOut }: { onSignOut: () => void }) {
           Çıkış
         </button>
       </header>
+      {queue && <section className="field-summary"><small>GÖREVLERİM</small><h1>{jobs.length} görev</h1><span>{queue.team.name}</span></section>}
       {waiting > 0 && (
         <p className={`outbox ${offline ? "offline" : ""}`} role="status">
           {offline ? `Çekim yok: ${waiting} işlem telefonda bekliyor, bağlantı gelince kendiliğinden gönderilecek.` : `${waiting} işlem gönderiliyor…`}

@@ -8,13 +8,16 @@ import { Report } from "./screens/Report.tsx";
 import { RequestDetail } from "./screens/RequestDetail.tsx";
 import { Settings } from "./screens/Settings.tsx";
 import { enablePush } from "../../shared/client/native.ts";
-import { Camera, House, Settings as SettingsIcon } from "lucide-react";
+import { Plus, House, UserRound } from "lucide-react";
 
 type View = { name: "home" } | { name: "report"; start?: ReportStart } | { name: "detail"; id: string } | { name: "settings" } | { name: "places" };
 
 export function App() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [view, setView] = useState<View>({ name: "home" });
+
+  const [authTarget, setAuthTarget] = useState<View | null>(null);
+  const navigate = (target: View) => signedIn ? setView(target) : setAuthTarget(target);
 
   const check = useCallback(async () => {
     if (!(await session.get())) return setSignedIn(false);
@@ -29,7 +32,7 @@ export function App() {
 
   useEffect(() => {
     void check();
-    const out = () => setSignedIn(false);
+    const out = () => { setView({ name: "home" }); setAuthTarget(null); setSignedIn(false); };
     signedOut.addEventListener("out", out);
     return () => signedOut.removeEventListener("out", out);
   }, [check]);
@@ -43,21 +46,26 @@ export function App() {
   }, [signedIn]);
 
   if (signedIn === null) return <main className="splash muted">KentBağ açılıyor…</main>;
-  if (!signedIn) return <Login onSignedIn={() => void check()} />;
+  if (!signedIn && authTarget) return <Login onBack={() => setAuthTarget(null)} onSignedIn={async () => {
+    await check();
+    setView(authTarget);
+    setAuthTarget(null);
+  }} />;
 
-  const tabbed = view.name === "home" || view.name === "settings";
+  const currentView = signedIn ? view : { name: "home" as const };
+  const tabbed = currentView.name === "home" || currentView.name === "settings";
   return (
     <div className={`app ${tabbed ? "has-tabbar" : ""}`}>
-      {view.name === "home" && (
-        <Home onReport={(start) => setView({ name: "report", start })} onOpen={(id) => setView({ name: "detail", id })} onSettings={() => setView({ name: "settings" })} onPlaces={() => setView({ name: "places" })} />
+      {currentView.name === "home" && (
+        <Home key={String(signedIn)} signedIn={signedIn} onNearby={() => navigate({ name: "home" })} onReport={(start) => navigate({ name: "report", start })} onOpen={(id) => navigate({ name: "detail", id })} onSettings={() => navigate({ name: "settings" })} onPlaces={() => navigate({ name: "places" })} />
       )}
-      {view.name === "report" && <Report start={view.start} onCancel={() => setView({ name: "home" })} onSent={(id) => setView({ name: "detail", id })} />}
-      {view.name === "places" && <Places onBack={() => setView({ name: "home" })} />}
-      {view.name === "detail" && <RequestDetail id={view.id} onBack={() => setView({ name: "home" })} />}
-      {view.name === "settings" && (
+      {currentView.name === "report" && <Report start={currentView.start} onCancel={() => navigate({ name: "home" })} onSent={(id) => navigate({ name: "detail", id })} />}
+      {currentView.name === "places" && <Places onBack={() => navigate({ name: "home" })} />}
+      {currentView.name === "detail" && <RequestDetail id={currentView.id} onBack={() => navigate({ name: "home" })} />}
+      {currentView.name === "settings" && (
         <Settings
-          onBack={() => setView({ name: "home" })}
-          onPlaces={() => setView({ name: "places" })}
+          onBack={() => navigate({ name: "home" })}
+          onPlaces={() => navigate({ name: "places" })}
           onSignOut={async () => {
             await session.clear();
             setSignedIn(false);
@@ -67,16 +75,16 @@ export function App() {
       )}
       {tabbed && (
         <nav className="tabbar" aria-label="Ana bölümler">
-          <button aria-current={view.name === "home" ? "page" : undefined} onClick={() => setView({ name: "home" })}>
+          <button aria-current={currentView.name === "home" ? "page" : undefined} onClick={() => setView({ name: "home" })}>
             <House size={24} aria-hidden="true" />
             Ana sayfa
           </button>
-          <button className="tab-report" onClick={() => setView({ name: "report" })} aria-label="Sorun bildir">
-            <Camera size={28} aria-hidden="true" />
+          <button className="tab-report" onClick={() => navigate({ name: "report" })} aria-label="Sorun bildir">
+            <Plus size={28} aria-hidden="true" />
           </button>
-          <button aria-current={view.name === "settings" ? "page" : undefined} onClick={() => setView({ name: "settings" })}>
-            <SettingsIcon size={24} aria-hidden="true" />
-            Ayarlar
+          <button aria-current={currentView.name === "settings" ? "page" : undefined} onClick={() => navigate({ name: "settings" })}>
+            <UserRound size={24} aria-hidden="true" />
+            Hesabım
           </button>
         </nav>
       )}

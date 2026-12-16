@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, session } from "../app.ts";
 import { ForgotPassword } from "../../../shared/client/ForgotPassword.tsx";
 
-export function Login({ onSignedIn }: { onSignedIn: () => void }) {
+export function Login({ onBack, onSignedIn }: { onBack: () => void; onSignedIn: () => void }) {
   const [mode, setMode] = useState<"in" | "up" | "forgot">("in");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -52,7 +52,9 @@ export function Login({ onSignedIn }: { onSignedIn: () => void }) {
           <span className="brand-mark" aria-hidden="true" />
           KentBağ
         </div>
-        <h1>Mahallendeki sorunu bildir, ekibi yolda gör.</h1>
+        </section>
+      <button className="link back-home" onClick={onBack}>← Ana sayfaya dön</button>
+      <section><h1>{mode === "up" ? "Hesap oluştur" : mode === "forgot" ? "Şifreni yenile" : "Vatandaş girişi"}</h1>
       </section>
       {mode === "forgot" ? (
         <ForgotPassword api={api} initialEmail={email} onBack={() => setMode("in")} />

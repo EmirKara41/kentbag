@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Building2, ArrowUpRight } from "lucide-react";
 import { api, session } from "./api.ts";
 
 type DemoAccount = { key: string; label: string; role: string; app: string };
@@ -78,28 +79,21 @@ export function Login({ onSignedIn }: { onSignedIn: () => void }) {
         <p className="muted">
           Vatandaş bildirimlerini doğru kuruma ve ekibe ulaştırın, ilerlemeyi tek ekrandan izleyin.
         </p>
-        <ol className="route" aria-label="Bir talebin yolu">
-          {["Alındı", "İletildi", "Atandı", "Yolda", "Sahada", "Çözüldü"].map((s, i) => (
-            <li key={s} className={i < 3 ? "passed" : i === 3 ? "here" : i === 5 ? "final" : ""}>
-              <i />
-              {s}
-            </li>
-          ))}
-        </ol>
+
       </section>
-      <section className="panel stack login-box">
         {demo.length > 0 && (
-          <div className="stack">
+          <div className="directory">
             <h2>Demo olarak gir</h2>
             <div className="demo-grid">
               {demo.map((a) => (
                 <button key={a.key} disabled={busy} onClick={() => void demoLogin(a.key)}>
-                  {a.label}
+                  <Building2 size={22} aria-hidden="true" /><strong>{a.label}</strong><ArrowUpRight size={17} aria-hidden="true" />
                 </button>
               ))}
             </div>
           </div>
         )}
+      <section className="panel stack login-box">
         {forgot !== "no" ? (
           <form className="stack" onSubmit={(e) => void requestReset(e)}>
             <h2>Şifremi unuttum</h2>

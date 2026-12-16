@@ -1,0 +1,55 @@
+
+@font-face {
+  font-family: 'Manrope Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url(./manrope-latin-ext-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+/* manrope-latin-wght-normal */
+@font-face {
+  font-family: 'Manrope Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url(./manrope-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}:root {
+  --kent-font: "Manrope Variable", system-ui, sans-serif;
+  --kent-ink: #12264c;
+  --kent-muted: #526582;
+  --kent-blue: #2356d9;
+  --kent-wash: #edf3ff;
+  --kent-sky: #d6edff;
+  --kent-city: url("./kent.svg?inline");
+  --kent-paper: #f6f8fc;
+  --kent-line: #dfe6f1;
+  --kent-shadow: 0 4px 12px #263b6506, 0 1px 2px #263b6506;
+}
+.brand .brand-mark {
+  display: inline-block;
+  width: 1.65em; height: 1.65em; border: 0; box-shadow: none;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  border-radius: 31%;
+  background: var(--kent-blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='white' d='M8 29V17l6-4v16zm9 0V11l6-4v22zm9 0V17l6-4v16z'/%3E%3Cpath fill='%23ffbf42' d='M26 14v-4a3 3 0 1 1 6 0z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.brand .brand-mark::after { display: none; }
+:root {
+  --font: var(--kent-font); --ink: var(--kent-ink); --ink-soft: var(--kent-muted);
+  --paper: var(--kent-paper); --line: var(--kent-line); --civic: var(--kent-blue);
+  --civic-tint: var(--kent-wash); --signal: #ffcf68; --signal-ink: #372811;
+  --signal-tint: #fff5dc; --signal-deep: #805210; --radius-s: 12px; --radius-m: 18px;
+}
+button.go:not(:disabled):hover { background: #ffda81; border-color: #e8af36; }
+:focus-visible { outline-color: #2356d9; }
