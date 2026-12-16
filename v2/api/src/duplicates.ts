@@ -52,6 +52,8 @@ export const AUTO_JOIN_HOURS = 24;
 /**
  * The open request a brand-new report should join at once: same category, within 150 m, opened in the last
  * 24 hours and still being worked on. The oldest such request wins, so a crowd of reports gathers on one job.
+ * Only requests the system has already routed (and whose photo was not flagged) can gather others, so a
+ * bogus first report cannot swallow the real ones; if it is cancelled later, its joined reports are freed.
  */
 export async function autoJoinTarget(db: Db, r: CitizenRequest): Promise<string | null> {
   if (!r.point || r.kind !== "issue") return null;
@@ -60,7 +62,8 @@ export async function autoJoinTarget(db: Db, r: CitizenRequest): Promise<string 
   const { rows } = await db.query(
     `SELECT id, lat, lng FROM request
      WHERE category=$1 AND id<>$2 AND kind='issue' AND created_at >= $3 AND created_at <= $4
-       AND status IN ('received','routed','assigned','en_route','on_site','reopened','returned')
+       AND status IN ('routed','assigned','en_route','on_site','reopened','returned') AND institution_id IS NOT NULL
+       AND (photo_check IS NULL OR photo_check->>'verdict' IS DISTINCT FROM 'unrelated')
        AND lat BETWEEN $5 AND $6 AND lng BETWEEN $7 AND $8
      ORDER BY created_at LIMIT 50`,
     [

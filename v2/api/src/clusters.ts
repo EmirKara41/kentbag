@@ -17,12 +17,12 @@ export type Cluster = {
   radiusMeters: (typeof RADII)[number];
   address: string | null;
   firstAt: string;
-  requestIds: string[];
 };
 
 /**
  * Reports of the last hour (merged duplicates included: each is a person who saw the problem), grouped by
- * category and place. Places already inside an open major outage of the same kind are left out.
+ * category and place. An institution sees only reports already routed to it. Places already inside an open
+ * major outage of the same kind are left out.
  */
 export async function findClusters(db: Db, now: Date, institution?: InstitutionId | null): Promise<Cluster[]> {
   const since = new Date(now.getTime() - CLUSTER_MINUTES * 60_000);
@@ -30,8 +30,9 @@ export async function findClusters(db: Db, now: Date, institution?: InstitutionI
     `SELECT id, category, lat, lng, address, created_at FROM request
      WHERE created_at >= $1 AND kind='issue' AND lat IS NOT NULL
        AND status NOT IN ('cancelled','referred','rejected')
+       ${institution ? "AND institution_id = $2" : ""}
      ORDER BY created_at`,
-    [since],
+    institution ? [since, institution] : [since],
   );
   const incidents = (await db.query("SELECT category, lat, lng, radius_m FROM incident WHERE status='open'")).rows.map((i) => ({
     category: i.category as string,
@@ -46,7 +47,6 @@ export async function findClusters(db: Db, now: Date, institution?: InstitutionI
       address: (r.address as string | null) ?? null,
       at: new Date(r.created_at),
     }))
-    .filter((r) => !institution || categories[r.category].institution === institution)
     .filter((r) => !incidents.some((i) => i.category === r.category && distanceMeters(i.point, r.point) <= i.radius));
 
   const clusters: Cluster[] = [];
@@ -75,7 +75,6 @@ export async function findClusters(db: Db, now: Date, institution?: InstitutionI
         radiusMeters: RADII.find((r) => r >= reach + 50) ?? 2000,
         address: members.find((m) => m.address)?.address ?? null,
         firstAt: first.at.toISOString(),
-        requestIds: members.map((m) => m.id),
       });
       const taken = new Set(members.map((m) => m.id));
       left = left.filter((r) => !taken.has(r.id));

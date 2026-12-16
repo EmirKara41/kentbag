@@ -9,7 +9,7 @@ import { createAccess, type Access } from "./access.ts";
 import { errorHandler } from "./errors.ts";
 import { fallbackTravelMinutes, type Place, type Point } from "@kentbag/shared";
 import { createAgent, type Agent, type AsyncTravel, type Classify } from "./agent.ts";
-import type { ChangeHook } from "./requests.ts";
+import { saveTransition, type ChangeHook } from "./requests.ts";
 import { citizenRoutes } from "./citizen.ts";
 import { crewRoutes } from "./crew.ts";
 import { staffRoutes } from "./staff.ts";
@@ -99,6 +99,19 @@ export function createServer(options: ServerOptions): { app: Express; ctx: Conte
     photos: options.photos,
   });
   ctx.agent = ctx.agentService;
+  // A request that is closed without being fixed frees the reports that had joined it: each is handled again.
+  ctx.hooks.push(async ({ before, after }) => {
+    if (before.status === after.status || !["cancelled", "rejected", "referred"].includes(after.status)) return;
+    const { rows } = await ctx.db.query("SELECT id FROM request WHERE merged_into=$1 AND status='merged'", [after.id]);
+    for (const { id } of rows) {
+      try {
+        await saveTransition(ctx, id, { type: "unmerge", reason: `Birleştiği ${after.reference} kapatıldı.` }, { role: "agent" });
+        await ctx.agent.processRequest(id);
+      } catch (error) {
+        console.error("Could not free a joined report", error);
+      }
+    }
+  });
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", true);

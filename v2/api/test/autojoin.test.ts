@@ -79,3 +79,23 @@ test("five reports of one kind within an hour in one place are offered as a majo
   clock = new Date(clock.getTime() + 61 * 60_000);
   assert.equal((await request(api.app).get("/api/staff/clusters").set(center).expect(200)).body.clusters.length, 0);
 });
+
+test("when the request others joined is cancelled, the joined reports are freed and handled on their own", async () => {
+  const p = { lat: 40.5500, lng: 41.9700 };
+  const first = await report("waste", p);
+  const second = await report("waste", { lat: p.lat + 0.0003, lng: p.lng });
+  assert.equal((await row(second.id)).status, "merged");
+  await request(api.app).post(`/api/staff/requests/${first.id}/cancel`).set(center).send({ reason: "Yanlış bildirim, sahada sorun yok." }).expect(200);
+  const freed = await row(second.id);
+  assert.equal(freed.merged_into, null);
+  assert.ok(["routed", "assigned"].includes(freed.status), `status ${freed.status}`);
+});
+
+test("a report that is not routed yet cannot gather others", async () => {
+  const p = { lat: 40.5600, lng: 41.9600 };
+  const first = await report("road", p);
+  // Held back for a person (e.g. sent back): not a trusted target.
+  await api.db.query("UPDATE request SET status='received', institution_id=NULL WHERE id=$1", [first.id]);
+  const second = await report("road", { lat: p.lat + 0.0002, lng: p.lng });
+  assert.notEqual((await row(second.id)).status, "merged");
+});

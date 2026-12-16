@@ -100,7 +100,8 @@ function authorize(req: CitizenRequest, action: Action, actor: Actor) {
       if (!ownInstitution) throw forbid();
       return;
     case "unmerge":
-      if (!(actor.role === "center" || ownInstitution)) throw forbid();
+      // The agent frees joined reports when the request they joined is cancelled, rejected or referred.
+      if (!(actor.role === "center" || actor.role === "agent" || ownInstitution)) throw forbid();
       return;
     case "depart":
     case "arrive":
