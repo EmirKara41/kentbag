@@ -8,6 +8,7 @@ import { Messages } from "../../../shared/client/Messages.tsx";
 import { CategoryIcon, Plate } from "../../../shared/client/icons.tsx";
 import { ArrowLeftRight, Ban, Clock, MessageCircle, Navigation, Pause, X } from "lucide-react";
 import { capturePhoto, currentPosition, isNative, onResume, openInMaps, preparePhoto, type LocalPhoto } from "../../../shared/client/native.ts";
+import { PullToRefresh } from "../../../shared/client/PullToRefresh.tsx";
 
 const priorityText = { urgent: "Acil", high: "Yüksek", normal: "Normal", low: "Düşük" } as const;
 
@@ -406,6 +407,7 @@ export function QueueScreen({ onSignOut }: { onSignOut: () => void }) {
 
   return (
     <main className="screen crew">
+      <PullToRefresh onRefresh={sync} />
       <header className="spread">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true" />

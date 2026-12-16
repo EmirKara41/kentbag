@@ -4,6 +4,8 @@ import {
   categories,
   activeHold,
   delayOf,
+  distribute,
+  fallbackTravelMinutes,
   type Hold,
   outsideServiceArea,
   referralContacts,
@@ -422,6 +424,113 @@ export function staffRoutes(ctx: Context): Router {
           await q.query("INSERT INTO team_shift (team_id, weekday, starts, ends) VALUES ($1,$2,$3,$4)", [team.id, s.weekday, s.starts, s.ends]);
       });
       res.json({ shifts: await shiftsOf(team.id) });
+    }),
+  );
+
+  const WAITING_FOR_TEAM: CitizenRequest["status"][] = ["routed", "returned", "reopened"];
+
+  /**
+   * Works out how to share the chosen waiting requests among the chosen teams (or all active teams of the
+   * institution). Nothing changes until the plan is sent back to /distribute.
+   */
+  async function planDistribution(user: CurrentUser, ids: string[], teamIds: string[] | undefined) {
+    const skipped: { id: string; reference?: string; reason: string }[] = [];
+    const byInstitution = new Map<InstitutionId, CitizenRequest[]>();
+    for (const id of new Set(ids)) {
+      let r: CitizenRequest;
+      try {
+        r = await visible(user, id);
+      } catch {
+        skipped.push({ id, reason: "Talep bulunamadı." });
+        continue;
+      }
+      if (r.kind !== "issue") skipped.push({ id, reference: r.reference, reason: "Öneriler ekibe verilmez." });
+      else if (!r.institution) skipped.push({ id, reference: r.reference, reason: "Önce bir kuruma yönlendirilmeli." });
+      else if (!WAITING_FOR_TEAM.includes(r.status))
+        skipped.push({ id, reference: r.reference, reason: `Ekip beklemiyor: ${statusLabel(r)}.` });
+      else byInstitution.set(r.institution, [...(byInstitution.get(r.institution) ?? []), r]);
+    }
+    const plan: { id: string; reference: string; category: string; priority: string; address: string | null; teamId: string; teamName: string; position: number; arrival: string | null }[] = [];
+    const teams: { id: string; name: string; institution: InstitutionId; before: number; added: number; onShift: boolean }[] = [];
+    for (const [institution, requests] of byInstitution) {
+      const all = await loadTeams(ctx.db, institution);
+      // Teams picked by hand count even before their shift starts (planning the morning); otherwise only teams at work.
+      const chosen = teamIds?.length
+        ? all.filter((t) => teamIds.includes(t.id) && t.active).map((t) => ({ ...t, onShift: true, real: t.onShift }))
+        : all.filter((t) => t.active && t.onShift).map((t) => ({ ...t, real: true }));
+      const result = distribute({
+        now: ctx.now(),
+        items: requests.map((r) => ({ id: r.id, point: r.point, category: r.category, priority: r.priority, createdAt: r.createdAt })),
+        teams: chosen,
+        travel: fallbackTravelMinutes,
+      });
+      const byId = new Map(requests.map((r) => [r.id, r]));
+      for (const a of result.plan) {
+        const r = byId.get(a.id)!;
+        const t = chosen.find((x) => x.id === a.teamId)!;
+        plan.push({
+          id: r.id,
+          reference: r.reference,
+          category: r.category,
+          priority: r.priority,
+          address: r.address,
+          teamId: t.id,
+          teamName: t.name,
+          position: a.position,
+          arrival: a.arrival ? a.arrival.toISOString() : null,
+        });
+      }
+      for (const id of result.unplaced)
+        skipped.push({ id, reference: byId.get(id)?.reference, reason: `${institutions[institution].name} için uygun ekip yok (mesaide veya seçili değil).` });
+      for (const t of chosen)
+        teams.push({ id: t.id, name: t.name, institution, before: t.jobs.length, added: result.plan.filter((p) => p.teamId === t.id).length, onShift: t.real });
+    }
+    return { plan, teams, skipped };
+  }
+
+  router.post(
+    "/staff/requests/distribute/preview",
+    handle(async (req, res) => {
+      const user = await staff(req);
+      const input = z
+        .object({ ids: z.array(z.uuid()).min(1).max(100), teamIds: z.array(z.string().max(40)).max(30).optional() })
+        .parse(req.body);
+      res.json(await planDistribution(user, input.ids, input.teamIds));
+    }),
+  );
+
+  /** Applies a plan from the preview (possibly edited by hand): each request goes to its team at its place. */
+  router.post(
+    "/staff/requests/distribute",
+    handle(async (req, res) => {
+      const user = await staff(req);
+      const input = z
+        .object({
+          assignments: z
+            .array(z.object({ id: z.uuid(), teamId: z.string().max(40), position: z.number().int().min(1).max(10_000).optional() }))
+            .min(1)
+            .max(100),
+        })
+        .parse(req.body);
+      const results: { id: string; reference?: string; ok: boolean; error?: string }[] = [];
+      const ordered = [...input.assignments].sort((a, b) => (a.position ?? 10_000) - (b.position ?? 10_000));
+      for (const a of ordered) {
+        let reference: string | undefined;
+        try {
+          const r = await visible(user, a.id);
+          reference = r.reference;
+          const team = teamById(a.teamId);
+          if (!team || team.institution !== r.institution) throw new HttpError(400, "Ekip bu talebin kurumuna ait değil.");
+          await saveTransition(ctx, r.id, { type: "assign", teamId: team.id, reason: `Toplu dağıtımla ${team.name} ekibine verildi.` }, actor(user), {
+            expectStatus: WAITING_FOR_TEAM,
+            inside: (q) => placeInQueue(q, r.id, team.id, a.position ?? 10_000),
+          });
+          results.push({ id: r.id, reference, ok: true });
+        } catch (e) {
+          results.push({ id: a.id, reference, ok: false, error: e instanceof Error ? e.message : "Atanamadı." });
+        }
+      }
+      res.json({ results, done: results.filter((r) => r.ok).length });
     }),
   );
 

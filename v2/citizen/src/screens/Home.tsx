@@ -6,6 +6,7 @@ import { currentPosition, onResume } from "../../../shared/client/native.ts";
 import type { ReportStart } from "../report.ts";
 import { ArrowUpRight, ChevronRight, FileText, Lightbulb, MapPin, Megaphone, UserRound } from "lucide-react";
 import { CategoryIcon, Plate } from "../../../shared/client/icons.tsx";
+import { PullToRefresh } from "../../../shared/client/PullToRefresh.tsx";
 
 const quick = (Object.keys(categories) as CategoryId[]).filter((id) => categories[id].kind === "issue");
 const AROUND_KEY = "kb.around";
@@ -338,6 +339,7 @@ export function Home({
 
   return (
     <main className="screen home">
+      <PullToRefresh onRefresh={load} />
       <header className="spread">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true" />

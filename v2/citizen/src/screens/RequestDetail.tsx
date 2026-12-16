@@ -8,6 +8,7 @@ import { Messages } from "../../../shared/client/Messages.tsx";
 import { capturePhoto, isNative, preparePhoto } from "../../../shared/client/native.ts";
 import { ChevronLeft } from "lucide-react";
 import { CategoryIcon, Plate } from "../../../shared/client/icons.tsx";
+import { PullToRefresh } from "../../../shared/client/PullToRefresh.tsx";
 
 /** Lets the citizen add one photo to a message: camera roll on the phone, a file in the browser. */
 async function pickPhoto(): Promise<string | null> {
@@ -146,6 +147,7 @@ export function RequestDetail({ id, onBack }: { id: string; onBack: () => void }
 
   return (
     <main className="screen">
+      <PullToRefresh onRefresh={load} />
       <header className="spread">
         <button className="link" onClick={onBack}>
           <ChevronLeft size={22} aria-hidden="true" />

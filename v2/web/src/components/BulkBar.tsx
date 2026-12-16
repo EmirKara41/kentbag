@@ -1,11 +1,23 @@
 import { useEffect, useState } from "react";
 import { api, type StaffRequest, type TeamBoard } from "../api.ts";
+import { Distribute } from "./Distribute.tsx";
 
 type Result = { id: string; reference?: string; ok: boolean; error?: string };
 
 /** Appears when requests are ticked: join them, give them to one team, or cancel them, in one go. */
-export function BulkBar({ selected, onDone, onClear }: { selected: StaffRequest[]; onDone: () => Promise<void>; onClear: () => void }) {
-  const [mode, setMode] = useState<"none" | "assign" | "cancel">("none");
+export function BulkBar({
+  selected,
+  onDone,
+  onClear,
+  distributeSignal = 0,
+}: {
+  selected: StaffRequest[];
+  onDone: () => Promise<void>;
+  onClear: () => void;
+  /** Changes when a page asks to open the distribution panel straight away (e.g. "share all waiting"). */
+  distributeSignal?: number;
+}) {
+  const [mode, setMode] = useState<"none" | "assign" | "distribute" | "cancel">("none");
   const [teams, setTeams] = useState<TeamBoard[]>([]);
   const [teamId, setTeamId] = useState("");
   const [reason, setReason] = useState("");
@@ -13,6 +25,10 @@ export function BulkBar({ selected, onDone, onClear }: { selected: StaffRequest[
   const [message, setMessage] = useState("");
   const institutions = new Set(selected.map((r) => r.institution));
   const institution = institutions.size === 1 ? [...institutions][0] : null;
+
+  useEffect(() => {
+    if (distributeSignal) setMode("distribute");
+  }, [distributeSignal]);
 
   useEffect(() => {
     if (mode !== "assign" || !institution) return;
@@ -55,6 +71,13 @@ export function BulkBar({ selected, onDone, onClear }: { selected: StaffRequest[
           <button disabled={busy || !institution} onClick={() => setMode(mode === "assign" ? "none" : "assign")} title={institution ? "" : "Aynı kurumun taleplerini seçin"}>
             Ekibe ata
           </button>
+          <button
+            disabled={busy || !institution || selected.length < 2}
+            onClick={() => setMode(mode === "distribute" ? "none" : "distribute")}
+            title={institution ? "Birden fazla ekibe dengeli paylaştırır" : "Aynı kurumun taleplerini seçin"}
+          >
+            Ekiplere dağıt
+          </button>
           <button className="danger" disabled={busy} onClick={() => setMode(mode === "cancel" ? "none" : "cancel")}>
             İptal et
           </button>
@@ -77,6 +100,19 @@ export function BulkBar({ selected, onDone, onClear }: { selected: StaffRequest[
             {selected.length} talebi ata
           </button>
         </div>
+      )}
+      {mode === "distribute" && institution && (
+        <Distribute
+          selected={selected}
+          institution={institution}
+          onClose={() => setMode("none")}
+          onDone={async (text) => {
+            setMessage(text);
+            setMode("none");
+            await onDone();
+            onClear();
+          }}
+        />
       )}
       {mode === "cancel" && (
         <div className="row">

@@ -131,6 +131,7 @@ export function InstitutionPage({ institution }: { institution: string }) {
   const { settings, update } = useAgentSettings();
   const [open, setOpen] = useState<string | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [distributeSignal, setDistributeSignal] = useState(0);
   const pick = (id: string) => setPicked((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])));
   const refreshAll = async () => {
     await requests.refresh();
@@ -178,7 +179,19 @@ export function InstitutionPage({ institution }: { institution: string }) {
       </div>
       <div className="board">
         <section className="waiting">
-          <h2>Atama bekleyen ({waiting.length})</h2>
+          <div className="spread">
+            <h2>Atama bekleyen ({waiting.length})</h2>
+            {waiting.length >= 2 && (
+              <button
+                onClick={() => {
+                  setPicked(new Set(waiting.map((r) => r.id)));
+                  setDistributeSignal((n) => n + 1);
+                }}
+              >
+                Hepsini ekiplere dağıt
+              </button>
+            )}
+          </div>
           {waiting.length === 0 && <p className="muted">Bekleyen iş yok. Yeni işler burada görünür.</p>}
           {waiting.map((r) => (
             <WaitingCard key={r.id} request={r} onOpen={() => setOpen(r.id)} onDone={refreshAll} picked={picked.has(r.id)} onPick={() => pick(r.id)} />
@@ -215,7 +228,7 @@ export function InstitutionPage({ institution }: { institution: string }) {
           </div>
         </section>
       </div>
-      <BulkBar selected={(requests.data ?? []).filter((r) => picked.has(r.id))} onDone={refreshAll} onClear={() => setPicked(new Set())} />
+      <BulkBar selected={(requests.data ?? []).filter((r) => picked.has(r.id))} onDone={refreshAll} onClear={() => setPicked(new Set())} distributeSignal={distributeSignal} />
       {open && <RequestDrawer id={open} onClose={() => setOpen(null)} nextStep={nextStep} role="institution" onChanged={() => void refreshAll()} />}
     </main>
   );

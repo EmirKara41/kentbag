@@ -58,3 +58,41 @@ export function chooseTeam(input: {
   return { teamId: pick.team.id, position: pick.position, arrival: pick.arrival, reason };
 }
 
+
+export type DistributeItem = { id: string; point: Point | null; category: CategoryId; priority: Priority; createdAt: Date };
+export type Allocation = { id: string; teamId: string; position: number; arrival: Date | null };
+
+const urgency: Record<Priority, number> = { urgent: 0, high: 1, normal: 2, low: 3 };
+
+/**
+ * Shares many waiting requests among several teams. Most urgent and oldest go first; each one goes to the team
+ * that would reach it soonest given everything already handed out in this plan, so queues even out by arrival
+ * time rather than by a plain count, and a team that is far away or busy naturally gets fewer.
+ */
+export function distribute(input: { now: Date; items: DistributeItem[]; teams: CandidateTeam[]; travel: TravelFn }) {
+  const teams = input.teams.filter((t) => t.active && t.onShift).map((t) => ({ ...t, jobs: [...t.jobs] }));
+  const order = [...input.items].sort(
+    (a, b) => urgency[a.priority] - urgency[b.priority] || a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id),
+  );
+  const plan: Allocation[] = [];
+  const unplaced: string[] = [];
+  for (const item of order) {
+    const choice = chooseTeam({ now: input.now, request: item, teams, travel: input.travel });
+    if (!choice) {
+      unplaced.push(item.id);
+      continue;
+    }
+    const team = teams.find((t) => t.id === choice.teamId)!;
+    team.jobs.splice(choice.position - 1, 0, {
+      requestId: item.id,
+      status: "assigned",
+      point: item.point,
+      category: item.category,
+      remainingMinutes: null,
+      remainingSetAt: null,
+      etaArrival: null,
+    });
+    plan.push({ id: item.id, teamId: team.id, position: choice.position, arrival: choice.arrival });
+  }
+  return { plan, unplaced };
+}
