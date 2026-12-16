@@ -258,7 +258,17 @@ export function peopleRoutes(ctx: Context): Router {
       if (input.role === "institution" && !input.institution) throw new HttpError(400, "Kurum seç.");
       if ((await ctx.db.query(`SELECT 1 FROM "user" WHERE lower(email)=$1`, [input.email])).rows.length)
         throw new HttpError(409, "Bu e-postayla zaten bir hesap var. Giriş yap ya da “Şifremi unuttum” ile şifreni yenile.");
-      const created = await ctx.auth.api.signUpEmail({ body: { name: input.name, email: input.email, password: input.password } });
+      // Through the auth handler, so the sign-up rate limit (per address of the caller) applies here too.
+      const response = await ctx.auth.handler(
+        new Request(`${ctx.config.baseUrl}/api/auth/sign-up/email`, {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: ctx.config.baseUrl, "x-vercel-forwarded-for": req.ip ?? "unknown" },
+          body: JSON.stringify({ name: input.name, email: input.email, password: input.password }),
+        }),
+      );
+      if (response.status === 429) throw new HttpError(429, "Çok fazla deneme yapıldı. Bir dakika sonra tekrar dene.");
+      const created = (await response.json().catch(() => null)) as { user?: { id: string } } | null;
+      if (!response.ok || !created?.user?.id) throw new HttpError(400, "Hesap oluşturulamadı. Bilgileri kontrol edip tekrar dene.");
       const userId = created.user.id;
       // Sign-up opened a session; the person signs in after approval.
       await signOutEverywhere(ctx.db, userId);
