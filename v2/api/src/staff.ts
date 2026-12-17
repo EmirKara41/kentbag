@@ -74,7 +74,7 @@ export function staffRoutes(ctx: Context): Router {
       messages: { count: Number(counts?.message_count ?? 0), awaitingReply: counts?.last_message_role === "citizen" },
       sentBack: (counts?.sent_back_by ?? null) as string | null,
       // Came by phone: who called and how to reach them (staff only).
-      intake: (counts?.intake ?? null) as { channel: "phone"; callerName: string; callerPhone: string } | null,
+      intake: (counts?.intake ?? null) as { channel: "phone"; callerName: string; callerPhone: string } | { channel: "crew"; teamName: string } | null,
       feedback: (counts?.feedback ?? null) as { rating: number; comment: string; at: string } | null,
       duplicateHint,
       mergedInto: r.mergedInto,

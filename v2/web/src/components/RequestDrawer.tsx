@@ -205,6 +205,11 @@ export function RequestDrawer({
               . Uygulaması olmadığı için bildirim almaz; gerekirse arayın.
             </p>
           )}
+          {detail.intake?.channel === "crew" && (
+            <p className="agent-note">
+              <strong>Saha ekibi tespit etti:</strong> {detail.intake.teamName} bu sorunu sahada görüp bildirdi.
+            </p>
+          )}
           {detail.hold && new Date(detail.hold.until) > new Date() && (
             <p className="agent-note">
               <strong>Ekip işi erteledi:</strong> {holdReasons[detail.hold.reason]}

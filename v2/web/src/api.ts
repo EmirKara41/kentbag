@@ -71,7 +71,7 @@ export type StaffRequest = {
   /** Paused by the crew: reason and the date they will continue. */
   hold?: { reason: "material" | "weather" | "access" | "other"; note: string; until: string; at: string } | null;
   /** Came by phone to the center: who called and how to reach them. */
-  intake?: { channel: "phone"; callerName: string; callerPhone: string } | null;
+  intake?: { channel: "phone"; callerName: string; callerPhone: string } | { channel: "crew"; teamName: string } | null;
   /** The citizen's rating after the fix. */
   feedback: { rating: number; comment: string; at: string } | null;
   /** A likely earlier report of the same problem, suggested for merging. */

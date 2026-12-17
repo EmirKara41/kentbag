@@ -1,11 +1,13 @@
 import express, { type Router } from "express";
 import { z } from "zod";
-import { activeHold, categories, dateTime, holdReasons, institutions, teamById, type Action, type Actor, type Hold, type HoldReason } from "@kentbag/shared";
+import { activeHold, categories, dateTime, type CategoryId, holdReasons, institutions, teamById, type Action, type Actor, type Hold, type HoldReason } from "@kentbag/shared";
 import type { Context } from "./server.ts";
 import { handle } from "./server.ts";
-import { HttpError } from "./errors.ts";
+import { HttpError, assertClean } from "./errors.ts";
+import { noteDuplicate } from "./duplicates.ts";
+import { randomUUID } from "node:crypto";
 import { checkResolution } from "./vision.ts";
-import { getRequest, insertEvent, photoLinker, rowToRequest, saveTransition } from "./requests.ts";
+import { getRequest, insertEvent, photoLinker, placeInQueue, rowToRequest, saveTransition } from "./requests.ts";
 import type { CurrentUser } from "./access.ts";
 
 const minutes = z.object({ remainingMinutes: z.number().int() });
@@ -123,6 +125,66 @@ export function crewRoutes(ctx: Context): Router {
       await ctx.db.query("UPDATE team SET lat=$2, lng=$3, located_at=$4 WHERE id=$1", [user.teamId, point.lat, point.lng, ctx.now()]);
       await ctx.teamChanged(user.teamId!);
       res.status(204).end();
+    }),
+  );
+
+  /**
+   * A crew reports a problem it came across. If it is their institution's kind of work they can put it straight
+   * at the end of their own queue; otherwise it goes the usual way (routing, the agent, the right institution).
+   */
+  router.post(
+    "/crew/reports",
+    handle(async (req, res) => {
+      const user = await crewUser(req);
+      const input = z
+        .object({
+          clientRequestId: z.string().min(8).max(80),
+          category: z.enum(Object.keys(categories) as [CategoryId, ...CategoryId[]]),
+          description: z.string().trim().min(10).max(1000),
+          address: z.string().trim().max(300).default(""),
+          point: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).nullable().optional(),
+          photoIds: z.array(z.uuid()).max(3).default([]),
+          toMyQueue: z.boolean().default(true),
+        })
+        .parse(req.body);
+      assertClean(input.description, input.address);
+      if (categories[input.category].kind !== "issue") throw new HttpError(400, "Saha ekipleri arıza bildirir; öneriler vatandaş uygulamasından gelir.");
+      if (!input.point && input.address.length < 5) throw new HttpError(400, "Konum al veya adres yaz.");
+      const again = await ctx.db.query("SELECT id, reference, status, team_id FROM request WHERE citizen_id=$1 AND client_request_id=$2", [user.userId, input.clientRequestId]);
+      if (again.rows[0]) return void res.json({ request: { id: again.rows[0].id, reference: again.rows[0].reference, status: again.rows[0].status, mine: again.rows[0].team_id === user.teamId } });
+      if (input.photoIds.length) {
+        const { rows } = await ctx.db.query("SELECT owner_id, request_id FROM photo WHERE id = ANY($1::uuid[])", [input.photoIds]);
+        if (rows.length !== input.photoIds.length || rows.some((p) => p.owner_id !== user.userId || p.request_id)) throw new HttpError(400, "Fotoğraf bulunamadı.");
+      }
+      const team = teamById(user.teamId!)!;
+      const point = input.point ?? (input.address ? await ctx.geocode(input.address) : null);
+      const id = randomUUID();
+      const now = ctx.now();
+      const intake = { channel: "crew", teamId: team.id, teamName: team.name, reportedBy: user.userId };
+      const created = await ctx.db.tx(async (q) => {
+        const { rows } = await q.query(
+          `INSERT INTO request (id, reference, citizen_id, client_request_id, kind, category, description, address, lat, lng, photo_ids, status, intake, created_at, updated_at)
+           VALUES ($1,$2,$3,$4,'issue',$5,$6,$7,$8,$9,$10,'received',$11,$12,$12) RETURNING *`,
+          [id, "KB-" + id.replace(/-/g, "").slice(0, 6).toUpperCase(), user.userId, input.clientRequestId, input.category, input.description, input.address,
+            point?.lat ?? null, point?.lng ?? null, input.photoIds, JSON.stringify(intake), now],
+        );
+        if (input.photoIds.length) await q.query("UPDATE photo SET request_id=$1 WHERE id = ANY($2::uuid[])", [id, input.photoIds]);
+        await insertEvent(q, { requestId: id, status: "received", type: "created", body: `${team.name} sahada tespit etti.`, public: true, actorRole: "crew", actorId: user.userId, at: now });
+        return rowToRequest(rows[0]);
+      });
+      const ours = categories[input.category].institution === team.institution;
+      if (ours && input.toMyQueue) {
+        const agent: Actor = { role: "agent" };
+        await saveTransition(ctx, id, { type: "route", institution: team.institution, reason: `${team.name} sahada tespit etti.` }, agent);
+        await saveTransition(ctx, id, { type: "assign", teamId: team.id, reason: `${team.name} kendi tespit ettiği işi sırasına aldı.` }, agent, {
+          inside: (q) => placeInQueue(q, id, team.id, 10_000),
+        });
+      } else {
+        await noteDuplicate(ctx.db, created).catch((e) => console.error("Duplicate check failed", e));
+        await ctx.agent.processRequest(id).catch((e) => console.error("Agent failed for crew report", e));
+      }
+      const after = (await ctx.db.query("SELECT reference, status, team_id FROM request WHERE id=$1", [id])).rows[0];
+      res.status(201).json({ request: { id, reference: after.reference, status: after.status, mine: after.team_id === team.id } });
     }),
   );
 

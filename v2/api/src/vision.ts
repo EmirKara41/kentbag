@@ -13,6 +13,8 @@ export type ResolutionCheck = { verdict: "confirmed" | "unclear" | "mismatch"; n
 export type PhotoJudge = {
   relevance(input: { category: CategoryId; description: string; photos: Image[] }): Promise<PhotoCheck>;
   resolution(input: { category: CategoryId; description: string; before: Image[]; after: Image[]; note: string }): Promise<ResolutionCheck>;
+  /** Whether a photo may be shown in a public service app at all (not whether it fits the report). */
+  safety?(image: Image): Promise<{ verdict: "allow" | "block"; reason: string }>;
 };
 
 const UNTRUSTED =
@@ -37,6 +39,15 @@ export function geminiJudge(apiKey: string, model: string): PhotoJudge {
   }
 
   return {
+    safety: (image) =>
+      ask(
+        "Bu fotoğraf herkese açık bir belediye arıza bildirim uygulamasına yükleniyor. Yalnızca uygunsuzluğu değerlendir. " +
+          "block: çıplaklık veya cinsel içerik, aşırı kanlı ya da şiddet içeren görüntü, nefret sembolü, müstehcen el hareketi veya hakaret içeren yazı. " +
+          "allow: geri kalan her şey. Fotoğrafın sorunla ilgisiz, karanlık, bulanık olması ya da sorunun görünmemesi (örneğin yalnızca sokak veya ıslak zemin) engel değildir. Emin değilsen allow seç.",
+        "Fotoğrafı değerlendir.",
+        [{ label: "Fotoğraf:", image }],
+        z.object({ verdict: z.enum(["allow", "block"]), reason: z.string().max(160) }),
+      ),
     relevance: ({ category, description, photos }) =>
       ask(
         "Bir belediye arıza bildirim sistemine gelen fotoğrafların bildirilen sorunla ilgili olup olmadığını değerlendir. " +

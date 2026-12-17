@@ -163,8 +163,10 @@ export function Report({ start, onCancel, onSent }: { start?: ReportStart; onCan
     setError("");
     try {
       const photoIds = await Promise.all(photos.map((p) => api.uploadPhoto(p)));
+      // Only to confirm the reporter is in Oltu (residents with a saved home may report from anywhere).
+      const reporterPoint = await Promise.race([currentPosition(), new Promise<null>((r) => setTimeout(() => r(null), 8000))]).catch(() => null);
       const { request } = await api.call<{ request: CitizenView }>("/api/requests", {
-        body: { ...draft, photoIds, address: draft.address.trim() },
+        body: { ...draft, photoIds, address: draft.address.trim(), reporterPoint },
       });
       drafts.clear();
       onSent(request.id);

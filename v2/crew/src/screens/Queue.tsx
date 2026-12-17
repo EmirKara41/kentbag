@@ -6,7 +6,8 @@ import { holdChoices, nextAction, shiftNow, readyNotes, remainingChoices, routeU
 import { enqueue, flush, localStatus, pending, type Pending } from "../outbox.ts";
 import { Messages } from "../../../shared/client/Messages.tsx";
 import { CategoryIcon, Plate } from "../../../shared/client/icons.tsx";
-import { ArrowLeftRight, Ban, Clock, MessageCircle, Navigation, Pause, X } from "lucide-react";
+import { ArrowLeftRight, Ban, Clock, Megaphone, MessageCircle, Navigation, Pause, X } from "lucide-react";
+import { CrewReport } from "./CrewReport.tsx";
 import { capturePhoto, currentPosition, isNative, onResume, openInMaps, preparePhoto, type LocalPhoto } from "../../../shared/client/native.ts";
 import { PullToRefresh } from "../../../shared/client/PullToRefresh.tsx";
 
@@ -327,6 +328,8 @@ function Thanks({ thanks }: { thanks: NonNullable<Queue["thanks"]> }) {
 }
 
 export function QueueScreen({ onSignOut }: { onSignOut: () => void }) {
+  const [reporting, setReporting] = useState(false);
+  const [reported, setReported] = useState("");
   const [queue, setQueue] = useState<Queue | null>(null);
   const [error, setError] = useState("");
   const [waiting, setWaiting] = useState(pending().length);
@@ -418,6 +421,31 @@ export function QueueScreen({ onSignOut }: { onSignOut: () => void }) {
         </button>
       </header>
       {queue && <section className="field-summary"><small>GÖREVLERİM</small><h1>{jobs.length} görev</h1><span>{queue.team.name}</span></section>}
+      {reported && (
+        <p className="agent-note" role="status">
+          {reported}{" "}
+          <button className="link" onClick={() => setReported("")}>
+            Tamam
+          </button>
+        </p>
+      )}
+      {queue && !reporting && (
+        <button className="report-field" onClick={() => setReporting(true)}>
+          <Megaphone size={20} aria-hidden="true" />
+          Sahada sorun gördüm, bildir
+        </button>
+      )}
+      {queue && reporting && (
+        <CrewReport
+          institution={queue.team.institution}
+          onClose={() => setReporting(false)}
+          onDone={(text) => {
+            setReporting(false);
+            setReported(text);
+            void sync();
+          }}
+        />
+      )}
       {waiting > 0 && (
         <p className={`outbox ${offline ? "offline" : ""}`} role="status">
           {offline ? `Çekim yok: ${waiting} işlem telefonda bekliyor, bağlantı gelince kendiliğinden gönderilecek.` : `${waiting} işlem gönderiliyor…`}

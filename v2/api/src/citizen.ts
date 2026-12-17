@@ -3,12 +3,13 @@ import express, { type Router } from "express";
 import { z } from "zod";
 import { fileTypeFromBuffer } from "file-type";
 import { imageSize } from "image-size";
-import { categories, isOpen, waitNote, outsideServiceArea, referralContacts, referralMessage, type CategoryId, type CitizenRequest, type RequestEvent } from "@kentbag/shared";
+import { categories, inOltuBox, isOpen, waitNote, outsideServiceArea, referralContacts, referralMessage, type CategoryId, type CitizenRequest, type RequestEvent } from "@kentbag/shared";
 import type { Context } from "./server.ts";
 import { handle } from "./server.ts";
-import { HttpError } from "./errors.ts";
+import { HttpError, assertClean } from "./errors.ts";
 import { citizenView, getEvents, getRequest, insertEvent, mergeInto, photoLinker, rowToRequest, saveTransition } from "./requests.ts";
 import { verifyPhotoUrl } from "./photos.ts";
+import { withTimeout } from "./vision.ts";
 import { stripMetadata } from "./metadata.ts";
 import { autoJoinTarget, noteDuplicate } from "./duplicates.ts";
 import { incidentInfo, joinIncident } from "./incidents.ts";
@@ -23,6 +24,8 @@ const createBody = z.object({
   address: z.string().trim().max(300).default(""),
   point: point.nullable().optional(),
   photoIds: z.array(z.uuid()).max(3).default([]),
+  /** Where the phone is while reporting; used only to check the reporter is in Oltu, never stored. */
+  reporterPoint: point.nullable().optional(),
 });
 const noteBody = z.object({ note: z.string(), photoIds: z.array(z.uuid()).max(3).default([]) });
 const reasonBody = z.object({ reason: z.string() });
@@ -39,6 +42,24 @@ const referenceFor = (id: string) => "KB-" + id.replace(/-/g, "").slice(0, 6).to
 
 export function citizenRoutes(ctx: Context): Router {
   const router = express.Router();
+
+  /** Inside Oltu district: by the looked-up district, or by a rough box when the lookup gives nothing. */
+  async function inOltu(p: { lat: number; lng: number }) {
+    const place = await ctx.locate(p).catch(() => null);
+    return place?.district ? !outsideServiceArea(place) : inOltuBox(p);
+  }
+
+  /**
+   * Oltu residents may report anything in Oltu from anywhere; others only while they are in Oltu.
+   * A resident is someone with a saved home or work place in Oltu.
+   */
+  async function mayReport(userId: string, reporterPoint: { lat: number; lng: number } | null | undefined) {
+    if (ctx.reporterCheck === false) return true;
+    if (reporterPoint && (await inOltu(reporterPoint))) return true;
+    const { rows } = await ctx.db.query("SELECT lat, lng FROM citizen_place WHERE user_id=$1", [userId]);
+    for (const r of rows) if (await inOltu({ lat: Number(r.lat), lng: Number(r.lng) })) return true;
+    return false;
+  }
 
   /** Joins a new report into the same problem reported just before nearby; staff can undo it from the panel. */
   async function autoJoin(created: CitizenRequest) {
@@ -203,6 +224,15 @@ export function citizenRoutes(ctx: Context): Router {
       }
       const size = imageSize(bytes);
       if (!size.width || !size.height || size.width > 8000 || size.height > 8000) throw new HttpError(400, "Fotoğraf boyutu uygun değil.");
+      // Nudity, gore and the like never reach storage. A failing or slow check lets the photo through.
+      if (ctx.photoJudge?.safety) {
+        const check = await withTimeout(ctx.photoJudge.safety({ bytes, mime: type.mime }), 8000).catch((e) => {
+          console.error("Photo safety check failed; photo allowed", e);
+          return null;
+        });
+        if (check?.verdict === "block")
+          throw new HttpError(422, "Bu fotoğraf uygunsuz içerik nedeniyle kabul edilmedi. Sorunu gösteren başka bir fotoğraf ekleyebilirsin.");
+      }
       const id = randomUUID();
       const path = await ctx.photos.put(`${user.userId}/${id}.${type.ext}`, bytes, type.mime);
       await ctx.db.query(`INSERT INTO photo (id, owner_id, client_id, path, content_type) VALUES ($1,$2,$3,$4,$5)`, [
@@ -231,11 +261,17 @@ export function citizenRoutes(ctx: Context): Router {
     handle(async (req, res) => {
       const user = await ctx.access.requireUser(req);
       const input = createBody.parse(req.body);
+      assertClean(input.description, input.address);
       if (!input.point && input.address.length < 5) throw new HttpError(400, "Konum seç veya adres yaz.");
       const existing = await ctx.db.query(`SELECT * FROM request WHERE citizen_id=$1 AND client_request_id=$2`, [
         user.userId, input.clientRequestId,
       ]);
       if (existing.rows[0]) return void res.status(200).json({ request: await view(existing.rows[0].id, user.userId) });
+      if (!(await mayReport(user.userId, input.reporterPoint)))
+        throw new HttpError(
+          403,
+          "KentBağ'dan yalnızca Oltu'da bulunanlar ya da Oltu'da yaşayanlar bildirim yapabilir. Oltu'da yaşıyorsan Ayarlar > Yerlerim'den evini ekle; Oltu'daysan konum iznini aç.",
+        );
       await ownPhotos(user.userId, input.photoIds, null);
       const id = randomUUID();
       const now = ctx.now();
@@ -417,6 +453,7 @@ export function citizenRoutes(ctx: Context): Router {
       const user = await ctx.access.requireUser(req);
       const r = await ownRequest(user.userId, String(req.params.id));
       const input = noteBody.parse(req.body);
+      assertClean(input.note);
       if (r.status === "merged" && r.mergedInto) {
         const primary = await getRequest(ctx.db, r.mergedInto);
         if (primary && isOpen(primary.status))
@@ -443,6 +480,7 @@ export function citizenRoutes(ctx: Context): Router {
       const user = await ctx.access.requireUser(req);
       const r = await ownRequest(user.userId, String(req.params.id));
       const input = feedbackBody.parse(req.body);
+      assertClean(input.comment);
       const shown = (await view(r.id, user.userId)) as { canRate: boolean; feedback: unknown };
       if (shown.feedback) throw new HttpError(409, "Bu iş için puanını zaten verdin.");
       if (!shown.canRate) throw new HttpError(409, "İş tamamlanınca puan verebilirsin.");

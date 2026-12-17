@@ -46,6 +46,8 @@ export type ServerOptions = {
   photoJudge?: PhotoJudge;
   /** Keeps work running after the response (Vercel waitUntil); without it the work is awaited. */
   defer?: (work: Promise<unknown>) => void;
+  /** Only people in Oltu, or with a saved home or work place there, may report (default on; most tests turn it off). */
+  reporterCheck?: boolean;
   /** Joins a new report into the same problem reported just before nearby (default on; most tests turn it off). */
   autoJoin?: boolean;
   /** Enables one-tap demo login with this shared demo password. */

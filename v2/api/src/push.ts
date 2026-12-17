@@ -114,7 +114,9 @@ export function pushHook(db: Db, send: PushSend): ChangeHook {
   return async ({ before, after, event }) => {
     const title = event.type === "hold" ? "İş ertelendi" : (after.kind === "improvement" ? improvementTitle : citizenTitle)[after.status];
     if (event.public && event.actorRole !== "citizen" && title) {
-      await deliver([after.citizenId], {
+      // A crew's own report has the crew member as its "citizen": they follow it in the crew app, not by push.
+      const reporterIsStaff = (await db.query("SELECT 1 FROM staff WHERE user_id=$1", [after.citizenId])).rows.length > 0;
+      if (!reporterIsStaff) await deliver([after.citizenId], {
         title,
         body: `${after.reference} · ${event.body}`,
         data: { requestId: after.id, target: "citizen" },

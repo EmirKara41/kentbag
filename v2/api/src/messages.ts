@@ -3,7 +3,7 @@ import express, { type Router } from "express";
 import { z } from "zod";
 import { institutions, isOpen, teamById, type CitizenRequest } from "@kentbag/shared";
 import { handle, type Context } from "./server.ts";
-import { HttpError } from "./errors.ts";
+import { HttpError, assertClean } from "./errors.ts";
 import { getRequest, photoLinker } from "./requests.ts";
 import type { CurrentUser } from "./access.ts";
 
@@ -86,6 +86,7 @@ export function messageRoutes(ctx: Context): Router {
         const { r, role } = await access(user, String(req.params.id));
         if (!isOpen(r.status) && r.status !== "resolved") throw new HttpError(409, "Bu talep kapandı; mesaj gönderilemez.");
         const input = body.parse(req.body);
+        assertClean(input.body);
         if (input.photoIds.length) {
           const { rows } = await ctx.db.query("SELECT owner_id, request_id FROM photo WHERE id = ANY($1::uuid[])", [input.photoIds]);
           if (rows.length !== input.photoIds.length || rows.some((p) => p.owner_id !== user.userId || (p.request_id && p.request_id !== r.id)))

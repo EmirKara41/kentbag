@@ -41,3 +41,8 @@ export function referralMessage(place: Place) {
   const where = [place.district, place.province].filter(Boolean).join(", ");
   return `Bildirdiğin yer (${where}) ${serviceArea.municipality}'nin yetki alanı dışında. Sorunu aşağıdaki numaralardan ilgili kuruma iletebilirsin.`;
 }
+
+/** Rough box around Oltu district, used when the district of a point cannot be looked up. */
+export const oltuBox = { south: 40.33, north: 40.86, west: 41.62, east: 42.38 } as const;
+export const inOltuBox = (p: { lat: number; lng: number }) =>
+  p.lat >= oltuBox.south && p.lat <= oltuBox.north && p.lng >= oltuBox.west && p.lng <= oltuBox.east;
